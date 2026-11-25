@@ -1,6 +1,9 @@
 # Local reference material (external repos / plans studied during development)
 .ref/
 
+# Local TODO (machine-local work deferrals, never published)
+/TODO.local.md
+
 # Byte-compiled / cache
 __pycache__/
 *.py[cod]
