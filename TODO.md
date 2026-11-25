@@ -49,3 +49,8 @@ gap and the constraint any solution must respect; none of these are bugs.
   how the scale factor is computed and recorded in provenance). That
   rule must be documented on both sides before a facade here is more
   than an implicit, unrecorded scaling.
+
+## TLUSTY upstream availability — verification deferred
+
+- `https://tlusty.oca.eu/` is unusable as a whole: the site root answers HTTP 403 and the vispec tar paths (`.../tlusty/Tlusty2002/database/{archive}.tar`) answer 404 (root probed 2026-11-25; the tar 404s have been the stable state since 2026-11-19, identical from the local network and the CI runner). The server itself still answers — DNS, TLS, and HTTP all respond — so this is neither a confirmed migration nor a confirmed retirement; the cause is unknown, and no catalog fact or channel note may be rewritten on a guess about it.
+- Deferred until reopened: establish what the server is actually doing (outage, reorganization, retirement, or access restriction), then update the catalog's verified URLs and the TLUSTY channel section of `docs/data-sources.md` strictly on verified facts, and re-run the network suite. Until then the two `TestTlustyCatalog` liveness tests fail by design — the network job is continue-on-error precisely because upstream availability must never gate merges — and the other channels (BOSZ, BaSeL, MILES, STELIB) are unaffected.
