@@ -42,7 +42,7 @@ from file_quick_signature.store import SignatureStore
 
 from stellarlib.integrity import sha256_file
 
-__all__ = ["SIGNATURE_CACHE_NAME", "SignatureCache"]
+__all__ = ["SIGNATURE_CACHE_NAME", "SignatureCache", "active_cache"]
 
 SIGNATURE_CACHE_NAME = "signature_cache.json"
 
@@ -74,9 +74,9 @@ class SignatureCache:
     from paths relative to ``root`` with POSIX separators (the root is
     canonicalized the same way ``file_quick_signature`` canonicalizes
     files, so every alias of the database produces the same keys).
-    ``writable=False`` serves
-    recorded answers but never records or saves — the read-only mode of
-    dry-run planning. Instances are mutated only from the thread that
+    ``writable=False`` serves recorded answers and records computed ones
+    in memory, but never saves the file — the read-only mode of dry-run
+    planning. Instances are mutated only from the thread that
     owns the scan, build, or verify (worker threads never write; the
     hashing workers of a parallel verify consult the store read-only
     through :meth:`peek`).
@@ -95,17 +95,22 @@ class SignatureCache:
         self._writable = writable
         self._dirty = False
 
-    def sha256(self, path: str | Path) -> str:
+    def sha256(
+        self,
+        path: str | Path,
+        *,
+        on_bytes: Callable[[int], None] | None = None,
+    ) -> str:
         """The file's sha256 — the recorded answer when the quick
         signature hits; a miss reads and hashes the file and records
-        the answer (writable caches only)."""
+        the answer in memory (persisted only for writable caches)."""
         key = self._store.signature(str(path))
         recorded = self._store.data.get(key)
         if recorded is not None:
             return recorded
-        digest = sha256_file(path)
+        digest = sha256_file(path, on_bytes=on_bytes) if on_bytes is not None else sha256_file(path)
+        self._store.data[key] = digest
         if self._writable:
-            self._store.data[key] = digest
             self._dirty = True
         return digest
 
@@ -173,3 +178,35 @@ class SignatureCache:
         if self._writable and self._dirty:
             self._store.save()
             self._dirty = False
+
+
+def active_cache(
+    root: str | Path,
+    cache: bool | SignatureCache | None,
+    *,
+    writable: bool = True,
+) -> tuple[SignatureCache | None, SignatureCache | None]:
+    """The one way a caller obtains the cache it hashes with:
+    ``(active, own)`` — the cache to hash with, and the one it is the
+    caller's to save (``save_if_dirty``) when done.
+
+    Parameters
+    ----------
+    root : str or pathlib.Path
+        The database root whose own cache is loaded or created.
+    cache : bool or SignatureCache or None
+        ``True`` is the root's own cache, loaded or created with the
+        given writability, and the caller's to save; ``False`` or ``None``
+        is no cache: every file is read, the force-full-check mode; a
+        :class:`SignatureCache` instance is used as given and is never
+        the caller's to save — its writability is its owner's ruling.
+    writable : bool, optional
+        Whether a cache created here may save; a caller that must touch
+        nothing (a dry run) asks for ``False``.
+    """
+    if cache is True:
+        own = SignatureCache(root, writable=writable)
+        return own, own
+    if cache is False or cache is None:
+        return None, None
+    return cache, None
