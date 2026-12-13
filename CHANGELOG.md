@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- Versioned cold backups over rsync alone
+  (`stellarlib.database.transfer.backup`: `create_backup`,
+  `push_backup`, `verify_backup`, `restore_backup`, `list_backups`,
+  `remote_versions`, `remote_manifests`, `local_versions`,
+  `latest_version`, `read_local_manifest`) and `RsyncError`. A backup
+  repository — any rsync destination, needing nothing but rsync on its
+  side — holds content-addressed objects
+  (`objects/<sha256[:2]>/<sha256>`, append-only) and complete
+  per-version manifests (`versions/vNNNNNNN/manifest.json`, format
+  `stellarlib-backup/1`); tool state, the root signature cache, and
+  root run logs stay out. `push_backup` verifies every pending staged
+  object against its name before transfer, repairs truncated objects,
+  never overwrites another database's manifest, and never publishes a
+  version the repository cannot restore; `verify_backup` checks size or
+  whole-file checksum and separates local changes from repository
+  defects; `restore_backup` verifies every object against its name and
+  rebuilds any pushed version atomically into an empty target without
+  the original database.
+- Unified database reporting and command-line tools:
+  `stellarlib.progress` (`Progress`, `say`, `say_err`, `child_stdout`,
+  `reporter`, `discard`, `is_off`) establishes one reporting contract
+  across every database entry point (`log=say_err` by default on
+  stderr; `log=None` turns reporting off, child rsync progress
+  included; start, 30-second progress, and completion lines on long
+  scans, fetches, hashes, verifications, merges, and backups).
+  `sha256_file` and `SignatureCache.sha256` accept `on_bytes`
+  callbacks, `active_cache` unifies cache resolution, and
+  `scan_database`, `verify_database`, and `create_backup` accept
+  `cache=False` to bypass the quick-signature cache. Five repository
+  tools under `tools/database/` (`build_database.py`, `db_status.py`
+  with `--stdout [md|json]` / `--md-output` / `--json-output`,
+  `db_verify.py`, `db_transfer.py`, `db_backup.py`) expose the
+  machinery with one stderr/stdout split and `--quiet` everywhere;
+  `FamilyAdapter.channels` declares selectable fetch channels so
+  `--families FAMILY=CHANNEL` validates against the adapters.
+- Export rsync transport fix: `rsync_command`, `run_rsync`, and the
+  generated export README now pass `-r` explicitly under `--files-from`
+  so listed product directories recurse instead of creating empty
+  skeletons, use the portable `--progress` instead of
+  `--info=progress2`, route child rsync progress through
+  `child_stdout(log)`, and name the concrete module imports and
+  `db_transfer.py` commands.
 - Database transfer between machines: `export_database` writes a
   declarative selection (`transfer.json` with every file and its
   recorded sha256, the rsync path tables, and the receiving procedure;

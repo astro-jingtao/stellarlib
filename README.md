@@ -32,7 +32,8 @@ In scope, for the initial release:
   provenance on every object, local-database construction as whole
   official-package mirrors (the blueprint always declares the full
   upstream library; fetching happens at exactly the granularity the
-  source publishes), registration of local file sets, and materialized
+  source publishes), registration of local file sets, transfer between
+  machines and versioned cold backups over rsync, and materialized
   array side-products with complete provenance.
 
 Out of scope, deliberately:
@@ -170,6 +171,17 @@ from stellarlib.database.build import verify_database
 verify_database("my-db", workers=8)
 ```
 
+**Reporting.** Every database function reports through `log=` — a callable that receives one line per report: the plan of a dry run, every NOTICE, and the start, periodic progress, and end of each scan, fetch pass, hash, verification, and merge. The default is stderr; `log=None` turns the reporting off, the progress of a child rsync included. Results are return values, never print output. A scan, a verification, and a backup take `cache=False` to bypass the quick-signature cache and read every file.
+
+The same operations have command-line forms under `tools/database/` (a repository checkout — `tools/README.md` lists them). Each tool keeps the library's split: progress, stage lines, NOTICE lines, the plan of a dry run, and the progress of an rsync it runs go to **stderr**; what the command states as its result — a summary, a listing, findings, the path of what it wrote — goes to **stdout**, so a pipe such as `db_status.py --stdout json | jq .` receives the report alone. Every tool takes `--quiet`.
+
+```
+python tools/database/build_database.py my-db --families bosz tlusty stelib=adac --dry-run
+python tools/database/db_status.py my-db --stdout json --no-cache
+python tools/database/db_verify.py my-db --workers 8
+python tools/database/db_transfer.py export my-db --select "stelib/library/all"
+```
+
 Open one mirrored product as a grid. A BOSZ directory interleaves every composition and vmicro variant, so opening it is a selection (defaults: solar-scaled composition, the atmosphere-family vmicro; pin a different slice with `composition=BoszComposition(am=..., cm=..., vmicro=...)` — `from stellarlib.facade import BoszComposition`; `am` is [a/M] alpha enhancement, `cm` is [C/M], `vmicro` the microturbulent velocity in km/s):
 
 ```python
@@ -199,14 +211,37 @@ print(r.summary())          # merged / completed / kept / conflicts
 verify_database("db-on-b", select=["stelib/library/all"])  # forced re-hash of the migrated portion
 ```
 
+### Cold backups: versioned, content-addressed, over rsync alone
+
+A backup repository is any rsync destination (a local path, `user@host:/path/`, an rsync module; the directory must exist). It holds **content-addressed objects** — `objects/<sha256[:2]>/<sha256>`, each file's bytes stored once, append-only — and **one complete manifest per backup** (`versions/vNNNNNNN/manifest.json`: the path, size, and sha256 of every file), so any version restores from the objects it references and the remote side needs nothing but rsync. The sending side keeps only the manifests under `<db>/backup/`; tool state (`export/`, the signature cache, the run logs at the root) is never backed up.
+
+```python
+from stellarlib.database.transfer.backup import (
+    create_backup, list_backups, push_backup, restore_backup, verify_backup)
+
+version = create_backup("my-db")       # every file hashed (cache=False reads each one in full)
+report = push_backup("my-db", "user@host:/path/backups/stellarlib/")   # only what it lacks
+verify_backup("my-db", "user@host:/path/backups/stellarlib/", checksum=True)
+list_backups("my-db", "user@host:/path/backups/stellarlib/")
+restore_backup("user@host:/path/backups/stellarlib/", "restored-db")
+```
+
+`push_backup` first checks every object it is about to send against its sha256 name (a file rewritten since its version was recorded stops the push — that version describes bytes the database no longer holds) and never publishes a version the repository cannot restore. `verify_backup` checks presence and size, or content with `checksum=True`. `restore_backup` needs nothing of the database: it pulls a version's objects, verifies each against its name, and rebuilds the tree into an empty directory. The same operations are the subcommands of `tools/database/db_backup.py` (`backup`, `create`, `push`, `list`, `verify`, `restore`):
+
+```
+python tools/database/db_backup.py backup my-db --destination user@host:/path/backups/stellarlib/
+python tools/database/db_backup.py restore --destination user@host:/path/backups/stellarlib/ --target restored-db
+```
+
 ### The raw corner mechanism and materialized blocks
 
 The corner order and flat indices are exactly what the downstream sparse-matrix consumers expect, and the merged array block is one materialization:
 
 ```python
+from stellarlib.materialize import materialize_grid
 idx, w, clamped = grid.corner_weights(teff=[4125.0], log_surface_gravity=[3.1], m_h=[-0.3])
 rows = grid.corner_spectrum(idx[0])                    # (8, n_wave)
-block = stellarlib.materialize.materialize_grid(grid, "block")   # npz + sources sidecar
+materialize_grid(grid, "block")                        # block.npz + block.sources.json
 ```
 
 The design reasoning behind the three-level contracts lives in `docs/architecture.md`.
@@ -218,6 +253,8 @@ The design reasoning behind the three-level contracts lives in `docs/architectur
 - `docs/data-sources.md` — upstream sources, verified facts, pitfalls.
 - `docs/unified-parameters.md` — generated unified field/parameter tables.
 - `docs/coverage.md` — the downstream capability map (acceptance evidence).
+- `tools/README.md` — the command-line tools (database build, status,
+  verification, transfer, backup).
 - `TODO.md` — design and feature work deliberately not yet done.
 
 ## Physics validation

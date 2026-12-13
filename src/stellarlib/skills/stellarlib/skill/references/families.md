@@ -2,7 +2,10 @@
 
 One section per library family. Values stated here are the published
 facts stellarlib records in its registries; the package's
-`docs/data-sources.md` carries the verification evidence.
+`docs/data-sources.md` carries the verification evidence. Channels a
+family publishes through are named on its adapter (`channels`); a
+declaration picks one with `source=` and there is no fallback between
+channels.
 
 ## BOSZ 2024 (`bosz/2024`)
 
@@ -55,10 +58,9 @@ facts stellarlib records in its registries; the package's
   axis).
 - Flux: RELATIVE, arbitrary per-star normalization, no unit
   (`observed_flux`, unitless). Only a subset is absolutely calibrated
-  and only on request from the authors — never label MILES flux with a
-  physical flux unit, and never interpolate between stars
-  (`multilinear` is refused; `voronoi` nearest star is the default and
-  only query).
+  and only on request from the authors — stellarlib exposes no
+  physical flux unit for MILES and refuses `multilinear` between stars
+  (`voronoi` nearest star is the default and only query).
 - Coordinates: (Teff, log g, [Fe/H]) scatter from the parameter table;
   946 stars carry all three; 39 report no [Fe/H] (listed in the set's
   `notes["stars_without_parameters"]`, not queryable).
@@ -78,15 +80,49 @@ facts stellarlib records in its registries; the package's
   (`observed_flux_density`, erg/(s cm^2/A) — BUNIT is in every file;
   3% overall photometric uncertainty; the served cor_sp set has the
   interstellar-extinction and radial-velocity corrections applied).
-  Never map it onto `eddington_flux`/`surface_flux`, and never
-  interpolate between stars (`multilinear` refused; `voronoi` nearest
-  star is the default and only query — the stars also sit on per-star
-  wavelength grids, so there is no common sampling to mix on).
+  stellarlib maps this only to `observed_flux_density`, never onto
+  `eddington_flux`/`surface_flux`, and refuses `multilinear` between
+  stars (`voronoi` nearest star is the default and only query — the
+  stars also sit on per-star wavelength grids, so there is no common
+  sampling to mix on).
 - Coordinates: (Teff, log g, [Fe/H]) scatter from table.dat; 207 of
   255 stars carry all three (the rest are listed in
   `notes["stars_without_parameters"]`, not queryable). HD 053929's two
   corrected spectra are one scatter point (cSpFile1 serves; the second
   is recorded in `notes["second_corrected_spectra"]`).
+
+## BaSeL (`basel/2.2`, `basel/3.1`)
+
+- Source: the author's page (Pieter Westera, UFABC) — semi-empirical
+  SEDs: theoretical spectra (Kurucz ATLAS9, plus Fluks/HD M giants and
+  hotter-star extensions) recalibrated onto empirical photometry.
+  BaSeL 2.2 (Lejeune, Cuisinier & Buser 1998; calibrated at solar
+  metallicity) and BaSeL 3.1 (Westera et al. 2002; calibrated
+  metallicity-dependently). Products = the two tarballs and the format
+  ReadMe, each one whole file read directly from the archive.
+- Coverage: Teff 2000–50000 K, log g −1.02 to 5.5 (dwarf/giant
+  sequences); [M/H] −2.0…+0.5 in 6 files (3.1) or −5.0…+1.0 in 19
+  files (2.2), one Kurucz-format file per metallicity.
+- Sampling: 1221 wavelengths in nm, 9.1 nm to 160,000 nm (9.1 Å to
+  160 µm), the same grid in every file of both versions.
+- Flux: the published values are H_ν per steradian (erg/s/cm²/Hz/sr) —
+  settled by the bolometric closure of the files themselves (σT⁴/4π to
+  0.1–0.5%); the unified layer bridges them to `eddington_flux` (H_λ)
+  and `surface_flux` (F_λ = 4πH_λ) per Angstrom. Native wavelength is
+  nm and is never converted in the native layer.
+- Calibration variant (3.1 only): the tarball holds `WLBC99/` (matches
+  empirical colour–temperature relations) and `PADOVA2000/` (globular-
+  cluster CMDs with Padova 2000 isochrones); one grid serves exactly
+  one — `db.grid("basel/3.1", variant="WLBC99")`, no default. BaSeL
+  2.2 takes no variant.
+- Holes: each metallicity file publishes its own (Teff, log g) node
+  set, so the 3-axis grid carries large holes — reported, never filled;
+  `interp="voronoi"` is the hole-tolerant query.
+- Quirk preserved verbatim: 29 BaSeL 2.2 blocks declare an [Fe/H]
+  column that contradicts their file's metallicity — the FILE names the
+  node's metallicity and every mismatch is recorded in the set's notes
+  (`feh_column_mismatches`), never relabeled; a `DataQuirkWarning`
+  fires when such a grid is built.
 
 ## Choosing a family by parameters
 
@@ -97,3 +133,6 @@ facts stellarlib records in its registries; the package's
 - 15000–55000 K, NLTE hot stars → TLUSTY.
 - Wide coverage 3500–31,970 Å at fixed resolution, theory → BOSZ
   (pick the broadening matching your resolution; r500 ≈ R≈500).
+- 9 Å–160 µm on one shared grid at very low metallicity ([M/H] below
+  −2.5), or semi-empirical SEDs calibrated to photometry → BaSeL
+  (`voronoi` where the node sets leave holes; state the 3.1 variant).

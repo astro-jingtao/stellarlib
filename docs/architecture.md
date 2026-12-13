@@ -159,15 +159,17 @@ flowchart LR
         BA["bosz: directory mirrors<br/>(official bulkdl manifests<br/>+ per-file MAST fetch)"]
         TA["tlusty: whole vispec tars<br/>(20 verified archives)"]
         MA["miles / stelib: whole official<br/>packages (tarball; catalog tree)"]
+        BL["basel: the author's published files<br/>(2.2 and 3.1 tarballs, format ReadMe)"]
     end
     REG["register_local_product<br/>copy or by-reference"]
     SCAN --> BUILD --> INV
     BA --> SCAN
     TA --> SCAN
     MA --> SCAN
+    BL --> SCAN
     REG --> SCAN
     NET["upstream channels (HTTP)"] --> BUILD
-    TR["transfer/ (export → transport → merge)<br/>adds only what is missing;<br/>invalidates the migrated portion's cache"]
+    TR["transfer/ (export, merge, backup)<br/>adds only what is missing;<br/>invalidates the migrated portion's cache"]
     SCAN --> TR
     TR --> INV
 ```
@@ -177,8 +179,11 @@ is one directory (one whole official package + MANIFEST), a **Part** is
 one file (the unit of fetching and judgment), the **Blueprint**
 (design.json) is a local record of the complete upstream library — a
 family declaration expands to every upstream unit, whole, and has no
-partial form. The **Scanner** judges every part (`ok` / `missing` /
-`nonconforming`, products `complete` / `incomplete`); the **Builder**
+partial form. A family that publishes through more than one channel
+states them on its adapter (`FamilyAdapter.channels`) and its
+declaration names one — `{"family": "stelib", "source": "adac"}` — with
+no fallback between channels. The **Scanner** judges every part (`ok` /
+`missing` / `nonconforming`, products `complete` / `incomplete`); the **Builder**
 fetches only what is missing and never completes a product that holds
 nonconforming parts (a checksum proves integrity, not design
 membership). A fetch pass may run with bounded parallelism
@@ -191,7 +196,25 @@ into existing ones), recording conflicts for a human, and regenerating
 the derived artifacts. The default no-verify merge invalidates exactly
 the migrated files' signature-cache entries, so the next verify
 re-hashes the migrated portion once — the scoped form of the
-whole-database delete-and-reverify rule. A build run may restrict
+whole-database delete-and-reverify rule. The **Backup**
+(`database/transfer/backup.py`) is the cold copy beside that live move:
+a backup repository — any rsync destination, needing nothing but rsync
+on its side — holds content-addressed objects
+(`objects/<sha256[:2]>/<sha256>`, append-only, each file's bytes stored
+once) and one complete manifest per version
+(`versions/vNNNNNNN/manifest.json`: path, size, and sha256 of every
+file), so any version restores from the objects it references.
+`create_backup` records a version — every file hashed, through the
+signature cache unless `cache=False`; tool state (`backup/`, `export/`,
+`.staging`, `.restore-cache`), the root signature cache, and run logs
+stay out — and keeps only the manifests under `<db>/backup/`. `push_backup` sends
+just the objects the repository lacks, after checking each one against
+its sha256 name (a file rewritten since its version was recorded stops
+the push), and never publishes a kept version the repository cannot
+restore; `verify_backup` checks presence and size or, with
+`checksum=True`, content; `restore_backup` rebuilds a version into an
+empty target after verifying every object against its name, needing
+nothing of the database. A build run may restrict
 itself to whole products with
 `select=` (glob patterns over product paths) — a fetch-round concern
 that never edits the blueprint. An upstream 404 is recorded as a failed fetch attempt
@@ -215,7 +238,10 @@ sha256, so a file that did not change since its last hash is verified
 with one `stat`. Fetch-time streaming hashes and registration hashes
 feed the cache, so a freshly built product is never re-read. The cache
 is a derived accelerator, never an authority: deleting it is always
-safe and forces one full re-verify on the next scan. Keys are relative
+safe and forces one full re-verify on the next scan. A scan, a
+verification pass, and a backup also take `cache=False`: every file is
+read and hashed in full and no cache is consulted — the in-process form
+of the same full check. Keys are relative
 to the root, so moving or renaming the database within one machine
 keeps the cache valid; there is deliberately no cross-machine
 invalidation — after migrating a database to another machine, delete
@@ -239,6 +265,17 @@ what it never reached — everything else is served from the cache.
 `workers=` bounds the hashing parallelism — a speed axis only, per-part
 semantics identical.
 
+**Reporting.** Every entry point of the database layer reports through
+one `log` callable — the default is `say_err` (stderr), `None` turns
+the reporting off, the progress of a child rsync included: the plan of
+a dry run, every NOTICE, and, through `Progress` (a clock-driven
+tracker), the start, periodic beats, and end of each scan, fetch pass,
+hash, verification, and merge. Results are return values, never print
+output. The command-line tools under `tools/database/` are thin entry
+layers over these functions and inherit the split: all reporting goes
+to stderr, what a command states as its result goes to stdout, and
+`--quiet` turns the reporting off (`tools/README.md`).
+
 Each family mirrors its upstream exactly at the granularity the source
 publishes (the verified facts and scales live in docs/data-sources.md):
 
@@ -259,6 +296,12 @@ publishes (the verified facts and scales live in docs/data-sources.md):
   spectrum kinds of every atmosphere. A product is one whole tar —
   fetched once, stored verbatim, never extracted; spectra stream from
   its members. The blueprint declares all 20 archives.
+- **BaSeL** publishes three files from the author's page — the 2.2
+  tarball, the 3.1 tarball (holding both calibration variants), and the
+  format ReadMe. Each is one whole product (`basel/2.2/library`,
+  `basel/3.1/library`, `basel/format/readme`), stored verbatim and read
+  directly from the archive; the calibration variant of 3.1 is a
+  grid-open selection, never a fetch distinction.
 
 Reading a mirror is a selection, never a fetch-side subset: a BOSZ
 mirror interleaves every composition and vmicro variant, so opening a
