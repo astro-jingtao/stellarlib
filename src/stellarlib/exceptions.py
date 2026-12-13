@@ -18,6 +18,7 @@ __all__ = [
     "MetadataConflictError",
     "MissingParameterError",
     "ParameterNotReportedError",
+    "RsyncError",
     "SourceUnavailableError",
     "StellarLibError",
     "UnrecognizedFormatError",
@@ -86,6 +87,11 @@ class MetadataConflictError(StellarLibError):
 
 class DataIntegrityError(StellarLibError):
     """A downloaded or on-disk asset failed checksum or structural validation."""
+
+
+class RsyncError(StellarLibError):
+    """An rsync run that stellarlib started failed; the message carries the
+    exit status and what rsync said."""
 
 
 class SourceUnavailableError(StellarLibError):

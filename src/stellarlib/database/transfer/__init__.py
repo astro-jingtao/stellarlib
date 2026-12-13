@@ -1,4 +1,4 @@
-"""Database transfer: export selections, merge databases, verify plans.
+"""Database transfer: export selections, merge databases, verify plans, cold backups.
 
 Moving a stellarlib database between machines is three explicit steps:
 ``export_database`` writes a declarative selection (the machine-readable
@@ -7,6 +7,11 @@ itself is rsync (``rsync_command``/``run_rsync``) or any byte copy; and
 ``merge_database`` imports one local database — or any partial copy of
 one, which is itself a legal database — into another. ``verify_transfer``
 checks a database against an export plan without merging.
+
+Cold backups live beside them in :mod:`stellarlib.database.transfer.backup`:
+versioned, content-addressed, incremental backups of the whole database
+root over rsync alone (``create_backup``, ``push_backup``,
+``verify_backup``, ``restore_backup``, ``list_backups``).
 
 The merge never overwrites and never deletes: whole sound products land
 as staged atomic directory copies, sound parts complete matching
