@@ -37,6 +37,7 @@ from stellarlib.database.manifest import read_manifest, write_manifest
 from stellarlib.database.scan import ProductReport, scan_database
 from stellarlib.database.signature_cache import SignatureCache
 from stellarlib.integrity import sha256_file
+from stellarlib.progress import Progress, reporter, say_err
 
 __all__ = ["MergeConflict", "MergeReport", "merge_database"]
 
@@ -227,11 +228,17 @@ def _stage_whole_product(
         # before it counts as merged
         for part in ok_parts:
             recorded = _part_sha(s_manifest, part.name)
-            if recorded and sha256_file(stage / part.name) != recorded:
-                raise ValueError(
-                    f"staged copy of {key}/{part.name} fails its "
-                    "recorded sha256; merge aborted for this product"
+            if recorded:
+                part_progress = Progress(
+                    ctx.log,
+                    f"verified {key}/{part.name}",
+                    total_bytes=(stage / part.name).stat().st_size,
                 )
+                if sha256_file(stage / part.name, on_bytes=part_progress.advance) != recorded:
+                    raise ValueError(
+                        f"staged copy of {key}/{part.name} fails its "
+                        "recorded sha256; merge aborted for this product"
+                    )
     target_dir = ctx.target_root / key
     target_dir.parent.mkdir(parents=True, exist_ok=True)
     os.replace(stage, target_dir)
@@ -368,7 +375,7 @@ def merge_database(
     select: list[str] | None = None,
     *,
     verify: bool = False,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] | None = say_err,
 ) -> MergeReport:
     """Import one local database (or any partial copy of one) into
     another, adding what is missing and touching nothing else.
@@ -383,9 +390,12 @@ def merge_database(
     recorded evidence. ``verify=True`` hashes every copied part against
     the source's recorded sha256 before it counts as merged (a failure
     aborts the merge loudly) and seeds the cache with the verified
-    answers instead.
+    answers instead. The two scans, each product merged, and the
+    refresh of the derived artifacts report through ``log``; ``None``
+    turns the reporting off.
     """
 
+    log = reporter(log)
     source = Path(source)
     target = Path(target)
     if not source.is_dir():
@@ -405,10 +415,10 @@ def merge_database(
 
     # read-only scans: a merge judges, it does not re-verify in place
     source_report = scan_database(
-        source, signature_cache=SignatureCache(source, writable=False)
+        source, signature_cache=SignatureCache(source, writable=False), log=log
     )
     target_report = scan_database(
-        target, signature_cache=SignatureCache(target, writable=False)
+        target, signature_cache=SignatureCache(target, writable=False), log=log
     )
     report = MergeReport(source=source, target=target, verify=verify)
 
@@ -418,13 +428,15 @@ def merge_database(
     selected = set(
         _apply_select([p.design.directory_name for p in present], select)
     )
+    chosen = [p for p in present if p.design.directory_name in selected]
     t_index = {p.design.directory_name: p for p in target_report.products}
 
     cache = SignatureCache(target)
+    if chosen:
+        log(f"merging {len(chosen)} product(s) from {source} into {target}")
+    progress = Progress(log, "merged", "products", total=len(chosen))
     try:
-        for s_product in present:
-            if s_product.design.directory_name not in selected:
-                continue
+        for s_product in chosen:
             _merge_product(
                 target,
                 staging,
@@ -434,12 +446,15 @@ def merge_database(
                 cache=cache,
                 log=log,
             )
+            progress.step()
         cache.save_if_dirty()
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+    if chosen:
+        log(f"finished merging {len(chosen)} product(s) in {progress.seconds} s")
 
     if report.changed:
-        refresh_inventory(target)
+        refresh_inventory(target, log=log)
     else:
         log("nothing merged; derived artifacts left as they are")
     return report

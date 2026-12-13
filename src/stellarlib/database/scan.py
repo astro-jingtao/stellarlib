@@ -10,6 +10,7 @@ reported as unregistered, never silently adopted.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import dataclasses
 import json
 from pathlib import Path
@@ -23,11 +24,13 @@ from stellarlib.database.design import (
 )
 from stellarlib.database.manifest import read_manifest
 from stellarlib.database.signature_cache import SignatureCache
+from stellarlib.integrity import sha256_file
 from stellarlib.models.basel.design import BASEL_ADAPTER
 from stellarlib.models.bosz.design import BOSZ_ADAPTER
 from stellarlib.models.miles.design import MILES_ADAPTER
 from stellarlib.models.stelib.design import STELIB_ADAPTER
 from stellarlib.models.tlusty.design import TLUSTY_ADAPTER
+from stellarlib.progress import Progress, reporter, say_err
 
 __all__ = [
     "ADAPTERS",
@@ -146,6 +149,35 @@ class DatabaseReport:
         ]
         return "\n".join(lines) + "\n"
 
+    def render_summary(self) -> str:
+        """The console digest: one line per family plus the totals."""
+        lines = [f"database: {self.root}"]
+        by_family: dict[str, list[ProductReport]] = {}
+        for product in self.products:
+            by_family.setdefault(product.design.family, []).append(product)
+        for family in sorted(by_family):
+            items = by_family[family]
+            complete = sum(1 for p in items if p.state == "complete")
+            incomplete = len(items) - complete
+            review = sum(
+                1
+                for p in items
+                if any(v.kind == VerdictKind.NONCONFORMING for v in p.verdicts)
+            )
+            lines.append(
+                f"{family}: {len(items)} product(s) — "
+                f"complete {complete}, incomplete {incomplete} ({review} review)"
+            )
+        complete_total = len(self.products_by_state("complete"))
+        incomplete_total = len(self.products_by_state("incomplete"))
+        lines.append(
+            f"totals: complete {complete_total}, incomplete {incomplete_total}; "
+            f"missing parts {self.missing_part_count()}; "
+            f"nonconforming parts {len(self.nonconforming_parts())}; "
+            f"unregistered {len(self.unregistered)}"
+        )
+        return "\n".join(lines)
+
 
 def _design_file(root: Path) -> Path:
     return root / "design.json"
@@ -246,31 +278,82 @@ def _present_design(
     return design, adapter
 
 
-def _product_report_of(
+class _ReportingCache:
+    """A view of the signature cache that forwards to a progress tracker
+    the bytes a cache miss reads; the part classification asks a cache
+    for one thing only, ``sha256``, so the view stands in for it."""
+
+    def __init__(self, inner: SignatureCache, on_bytes: Callable[[int], None]) -> None:
+        self._inner = inner
+        self._on_bytes = on_bytes
+
+    def sha256(self, path: str | Path) -> str:
+        return self._inner.sha256(path, on_bytes=self._on_bytes)
+
+
+class _DirectHasher:
+    """The no-cache stand-in: every file is read, and the bytes read are
+    forwarded to a progress tracker."""
+
+    def __init__(self, on_bytes: Callable[[int], None]) -> None:
+        self._on_bytes = on_bytes
+
+    def sha256(self, path: str | Path) -> str:
+        return sha256_file(path, on_bytes=self._on_bytes)
+
+
+@dataclasses.dataclass(frozen=True)
+class _Located:
+    """One present product directory with its design resolved: the bytes
+    its present designed parts hold bound the work of judging it."""
+
+    directory: Path
+    relative: str
+    design: ProductDesign
+    adapter: FamilyAdapter
+    manifest: dict
+    part_bytes: int
+
+
+def _locate(
     directory: Path,
     relative: str,
     designs: dict[str, tuple[ProductDesign, FamilyAdapter]],
-    cache: SignatureCache,
-) -> ProductReport | None:
-    """One present product directory's report: design and every part
-    judged. None when the directory holds no readable MANIFEST (not a
-    product directory)."""
+) -> _Located | None:
+    """Resolve one present directory's design; None when the directory
+    holds no readable MANIFEST (not a product directory)."""
     try:
         manifest = read_manifest(directory)
     except Exception:
         return None
     design, adapter = _present_design(relative, manifest, directory, designs)
+    part_bytes = 0
+    for part in design.parts:
+        path = directory / part.name
+        if path.is_file():
+            part_bytes += path.stat().st_size
+    return _Located(directory, relative, design, adapter, manifest, part_bytes)
+
+
+def _judge(located: _Located, cache: object, progress: Progress | None) -> ProductReport:
+    """Every designed part of one located product judged, its bytes
+    counted as done whether they were read or served by the cache."""
+    before = progress.size if progress is not None else 0
     verdicts = tuple(
-        adapter.classify_part(design, part, directory, manifest, cache)
-        for part in design.parts
+        located.adapter.classify_part(
+            located.design, part, located.directory, located.manifest, cache
+        )
+        for part in located.design.parts
     )
+    if progress is not None:
+        progress.finish_item(located.part_bytes, before)
     state = (
         "complete"
         if verdicts and all(v.kind == VerdictKind.OK for v in verdicts)
         else "incomplete"
     )
     return ProductReport(
-        design=design, state=state, verdicts=verdicts, directory=directory
+        design=located.design, state=state, verdicts=verdicts, directory=located.directory
     )
 
 
@@ -315,6 +398,9 @@ def scan_database(
     database: str | Path,
     declarations: list[dict] | None = None,
     signature_cache: SignatureCache | None = None,
+    *,
+    cache: bool = True,
+    log: Callable[[str], None] | None = say_err,
 ) -> DatabaseReport:
     """Scan one database root: every designed product, every part judged.
 
@@ -324,37 +410,66 @@ def scan_database(
     :class:`~stellarlib.database.signature_cache.SignatureCache`); one is
     created, learned from, and saved when omitted — pass
     ``SignatureCache(root, writable=False)`` for a scan that must write
-    nothing (dry-run planning).
+    nothing (dry-run planning). ``cache=False`` bypasses the cache
+    entirely — every file is read and hashed, the force-full-check mode —
+    and cannot be combined with ``signature_cache=``. The scan says how
+    much it is about to judge, reports its progress while it runs, and
+    says how long it took; ``log=None`` turns the reporting off.
     """
 
+    log = reporter(log)
     root = Path(database)
     if not root.is_dir():
         raise NotADirectoryError(root)
-    own_cache = signature_cache is None
+    if not cache and signature_cache is not None:
+        raise ValueError(
+            "cache=False judges every file by reading it, with no "
+            "quick-signature cache, and cannot be combined with signature_cache="
+        )
+    own_cache = cache and signature_cache is None
     if own_cache:
         signature_cache = SignatureCache(root)
 
     designs = enumerate_designs(root, declarations)
 
-    reports: list[ProductReport] = []
-    registered: set[str] = set()
     product_dirs = sorted(
         p for p in root.glob("*/*/*") if p.is_dir() and not p.name.startswith(".")
     )
+    located: list[_Located] = []
     for directory in product_dirs:
         relative = str(directory.relative_to(root)).replace("\\", "/")
-        report = _product_report_of(
-            directory, relative, designs, signature_cache
+        found = _locate(directory, relative, designs)
+        if found is not None:
+            located.append(found)  # else: not a product directory
+
+    total_bytes = sum(item.part_bytes for item in located)
+    progress: Progress | None = None
+    cache_view: object = signature_cache
+    if located:
+        how = (
+            "through the quick-signature cache"
+            if signature_cache is not None
+            else "by reading every file"
         )
-        if report is None:
-            continue  # not a product directory; reported below if unmapped
-        reports.append(report)
-        registered.add(relative)
+        log(f"scanning {len(located)} product(s) ({total_bytes:,} bytes, {how})")
+        progress = Progress(
+            log, "scanned", "products", total=len(located), total_bytes=total_bytes
+        )
+        cache_view = (
+            _ReportingCache(signature_cache, progress.advance)
+            if signature_cache is not None
+            else _DirectHasher(progress.advance)
+        )
+
+    reports = [_judge(item, cache_view, progress) for item in located]
+    registered = {item.relative for item in located}
 
     reports.extend(_absent_products(designs, registered))
 
     unregistered = _unregistered_dirs(root, product_dirs, registered, designs)
 
+    if progress is not None:
+        log(f"scanned {len(located)} product(s) in {progress.seconds} s")
     if own_cache:
         signature_cache.save_if_dirty()
     return DatabaseReport(
@@ -365,6 +480,6 @@ def scan_database(
 def write_status(report: DatabaseReport) -> None:
     """Write db_status.md and db_status.json (regenerated, never copied)."""
     with open(report.root / "db_status.json", "w", encoding="utf-8", newline="\n") as _f:
-        _f.write(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+        _f.write(json.dumps(report.to_dict(), indent=2, sort_keys=True) + "\n")
     with open(report.root / "db_status.md", "w", encoding="utf-8", newline="\n") as _f:
         _f.write(report.render_markdown())

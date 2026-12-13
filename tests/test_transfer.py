@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 from pathlib import Path
+import shlex
 import shutil
 
 from file_quick_signature.key import build_key
@@ -15,10 +17,12 @@ import pytest
 
 import stellarlib
 from stellarlib.database.build import register_local_product
+from stellarlib.database.inventory import refresh_inventory
 from stellarlib.database.transfer import merge as merge_module
 from stellarlib.database.transfer.export import (
     export_database,
     rsync_command,
+    run_rsync,
     verify_transfer,
 )
 from stellarlib.database.transfer.merge import merge_database
@@ -235,7 +239,7 @@ class TestVerifyingMerge:
         src = _db(tmp_path / "src")
         _register(src, "hand", COR_A)
         monkeypatch.setattr(
-            merge_module, "sha256_file", lambda path: "f" * 64
+            merge_module, "sha256_file", lambda path, **_kw: "f" * 64
         )
         with pytest.raises(ValueError, match="recorded sha256"):
             merge_database(_db(tmp_path / "src"), _db(tmp_path / "tgt"),
@@ -296,12 +300,77 @@ class TestExportVerifyRsync:
     def test_rsync_command_assembles_the_transport(self, tmp_path):
         src = _db(tmp_path / "src")
         _register(src, "a", COR_A)
-        result = export_database(src, select=["stelib/library/a"])
+        result = export_database(src, select=["stelib/library/a"], log=None)
         command = rsync_command(src, result.outdir, "host:/dst")
-        assert "--files-from=" in command
+        assert command.startswith("rsync -ar --progress --files-from=")
         assert "files.rsync" in command
         assert str(src) in command
-        assert "host:/dst" in command
+        assert command.endswith(" host:/dst")
+        readme = (result.outdir / "README.md").read_text(encoding="utf-8")
+        assert "rsync -ar --progress --files-from=" in readme
+        assert "stellarlib.merge_database" not in readme
+        assert "stellarlib.verify_transfer" not in readme
+
+    @pytest.mark.skipif(shutil.which("rsync") is None, reason="rsync is not on PATH")
+    def test_run_rsync_transfers_the_content_of_the_product_directories(self, tmp_path):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A)
+        result = export_database(src, select=["stelib/library/a"], checksums="all", log=None)
+        receiver = _db(tmp_path / "receiver")
+        run_rsync(src, result.outdir, f"{receiver}/", log=None)
+        report = verify_transfer(
+            receiver, receiver / "export" / "selection" / "transfer.json", log=None
+        )
+        assert report.ok, report.summary()
+        assert report.checked_files == len(COR_A) + 2  # table.dat + MANIFEST.json
+
+    @pytest.mark.skipif(shutil.which("rsync") is None, reason="rsync is not on PATH")
+    def test_log_none_silences_rsyncs_own_progress_too(self, tmp_path, capfd):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        result = export_database(src, select=["stelib/library/a"], log=None)
+        receiver = _db(tmp_path / "receiver")
+        capfd.readouterr()
+        run_rsync(src, result.outdir, f"{receiver}/", log=None)
+        captured = capfd.readouterr()
+        assert (captured.out, captured.err) == ("", "")
+        assert verify_transfer(
+            receiver, receiver / "export" / "selection" / "transfer.json", log=None
+        ).ok
+
+    @pytest.mark.skipif(shutil.which("rsync") is None, reason="rsync is not on PATH")
+    def test_default_log_sends_rsync_progress_to_stderr(self, tmp_path, monkeypatch, capfd):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        result = export_database(src, select=["stelib/library/a"], log=None)
+        receiver = _db(tmp_path / "receiver")
+        real = shutil.which("rsync")
+        assert real is not None
+        orig_path = os.environ["PATH"]
+        wrapper = tmp_path / "bin" / "rsync"
+        wrapper.parent.mkdir()
+        wrapper.write_text(
+            f"#!/bin/sh\n"
+            f'PATH={shlex.quote(orig_path)} {shlex.quote(real)} "$@"\n'
+            f"status=$?\n"
+            f'echo "rsync has run"\n'
+            f"exit $status\n",
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        monkeypatch.setenv("PATH", f"{wrapper.parent}{os.pathsep}{orig_path}")
+        capfd.readouterr()
+        run_rsync(src, result.outdir, f"{receiver}/")
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert "rsync -ar --progress" in captured.err
+        assert "rsync has run" in captured.err
+        assert "rsync finished in " in captured.err
+
+    def test_run_without_rsync_fails_loudly(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("shutil.which", lambda _name: None, raising=True)
+        with pytest.raises(FileNotFoundError, match="rsync is not on PATH"):
+            run_rsync(tmp_path / "db", tmp_path / "e", "host:/db", log=None)
 
     def test_transfer_api_lives_in_concrete_modules(self):
         # the package root exports only the whole-library entry verbs;
@@ -317,3 +386,63 @@ class TestExportVerifyRsync:
             for name in names:
                 assert hasattr(module, name), (module_name, name)
                 assert not hasattr(stellarlib, name), name
+
+
+class TestTransferProgressAndStreams:
+    def test_export_checksums_all_reports_unrecorded_hashing(self, tmp_path, monkeypatch):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        monkeypatch.setattr("stellarlib.progress.PROGRESS_EVERY", 0.0)
+        lines: list[str] = []
+        export_database(src, select=["stelib/library/a"], checksums="all", log=lines.append)
+        assert any(ln.startswith("scanning 1 product(s)") for ln in lines)
+        # MANIFEST.json itself is not recorded in parts: checksums="all" hashes it
+        assert any(ln.startswith("hashing 1 unrecorded file(s) (") for ln in lines)
+        assert any(ln.startswith("hashed 1 of 1 files") for ln in lines)
+        assert any(ln.startswith("hashed 1 unrecorded file(s) in ") for ln in lines)
+
+    def test_verify_transfer_reports_start_beats_and_end(self, tmp_path, monkeypatch):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        result = export_database(src, select=["stelib/library/a"], checksums="all", log=None)
+        monkeypatch.setattr("stellarlib.progress.PROGRESS_EVERY", 0.0)
+        lines: list[str] = []
+        report = verify_transfer(src, result.outdir / "transfer.json", log=lines.append)
+        assert report.ok
+        assert lines[0].startswith(f"verifying {report.checked_files} file(s) (")
+        beats = [ln for ln in lines if ln.startswith("verified ") and " of " in ln]
+        assert len(beats) == report.checked_files
+        assert lines[-1].startswith(f"verified {report.checked_files} file(s) in ")
+
+    def test_merge_reports_scan_and_product_progress(self, tmp_path, monkeypatch):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        tgt = _db(tmp_path / "tgt")
+        monkeypatch.setattr("stellarlib.progress.PROGRESS_EVERY", 0.0)
+        lines: list[str] = []
+        merge_database(src, tgt, log=lines.append)
+        assert any(ln.startswith("merging 1 product(s) from ") for ln in lines)
+        assert any(ln.startswith("merged 1 of 1 products in ") for ln in lines)
+        assert any(ln.startswith("finished merging 1 product(s) in ") for ln in lines)
+
+    def test_log_none_turns_reporting_off_for_transfer_and_refresh(self, tmp_path, capsys):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        tgt = _db(tmp_path / "tgt")
+        assert merge_database(src, tgt, log=None).merged_products
+        result = export_database(tgt, name="v", checksums="all", log=None)
+        assert verify_transfer(tgt, result.outdir / "transfer.json", log=None).ok
+        refresh_inventory(tgt, log=None)
+        assert (tgt / "db_status.md").is_file()
+        captured = capsys.readouterr()
+        assert (captured.out, captured.err) == ("", "")
+
+    def test_default_log_reports_to_stderr(self, tmp_path, capsys):
+        src = _db(tmp_path / "src")
+        _register(src, "a", COR_A, log=None)
+        tgt = _db(tmp_path / "tgt")
+        capsys.readouterr()
+        merge_database(src, tgt)
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "finished merging" in captured.err

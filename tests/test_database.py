@@ -698,9 +698,10 @@ class TestBuild:
             tmp_path, declarations=[{"family": "bosz"}], dry_run=True
         )
         assert not (tmp_path / "design.json").exists()
-        out = capsys.readouterr().out
-        assert "bosz/r500/m+0.00" in out
-        assert "113 product(s)" in out
+        captured = capsys.readouterr()
+        assert captured.out == ""  # the plan is reporting and goes to stderr
+        assert "bosz/r500/m+0.00" in captured.err
+        assert "113 product(s)" in captured.err
 
     def test_fetches_script_expands_and_completes(self, tmp_path):
         session = _mirror_session()
@@ -1146,7 +1147,7 @@ class TestParallelFetch:
             dry_run=True,
             select=["tlusty/OSTAR2002/G"],
         )
-        out = capsys.readouterr().out
+        out = capsys.readouterr().err  # the plan is reporting, on stderr
         assert "tlusty/OSTAR2002/G" in out
         assert "tlusty/BSTAR2006/BG_v2" not in out
         assert "selection: 1 of 20" in out
@@ -1256,7 +1257,7 @@ class TestVerifyDatabase:
             tmp_path,
             declarations=[{"family": "bosz"}],
             session=_mirror_session(),
-            log=lambda *_: None,
+            log=None,
         )
         return tmp_path / "bosz" / "r500" / "m+0.00"
 
@@ -1284,7 +1285,7 @@ class TestVerifyDatabase:
         write_manifest(directory, manifest)
 
         report = verify_database(
-            tmp_path, select=["bosz/r500/m+0.00"], log=lambda *_: None
+            tmp_path, select=["bosz/r500/m+0.00"], log=None
         )
 
         (v,) = report.products
@@ -1313,7 +1314,7 @@ class TestVerifyDatabase:
 
         report = verify_database(
             tmp_path, select=["bosz/r500/m+0.00"], workers=4,
-            log=lambda *_: None,
+            log=None,
         )
 
         (v,) = report.products
@@ -1338,7 +1339,7 @@ class TestVerifyDatabase:
         (directory / SOLAR_NAMES[2]).unlink()
 
         report = verify_database(
-            tmp_path, select=["bosz/r500/m+0.00"], log=lambda *_: None
+            tmp_path, select=["bosz/r500/m+0.00"], log=None
         )
 
         (v,) = report.products
@@ -1360,18 +1361,18 @@ class TestVerifyDatabase:
             declarations=[{"family": "bosz"}],
             session=_mirror_session(),
             select=["bosz/r500/m+0.00"],
-            log=lambda *_: None,
+            log=None,
         )
-        report = verify_database(tmp_path, log=lambda *_: None)
+        report = verify_database(tmp_path, log=None)
         states = {v.label_path: v.state for v in report.products}
         assert len(states) == 113
         assert states["bosz/r500/m+0.00"] == "complete"
         assert states["bosz/r500/m+0.25"] == "absent"
         assert states["bosz/wavelength_grids/all"] == "absent"
         with pytest.raises(ValueError, match="match no declared product"):
-            verify_database(tmp_path, select=["bosz/nope/*"], log=lambda *_: None)
+            verify_database(tmp_path, select=["bosz/nope/*"], log=None)
         with pytest.raises(ValueError, match="select must not be an empty list"):
-            verify_database(tmp_path, select=[], log=lambda *_: None)
+            verify_database(tmp_path, select=[], log=None)
 
     def test_learns_cache_and_second_pass_reads_nothing(
         self, tmp_path, monkeypatch
@@ -1389,12 +1390,12 @@ class TestVerifyDatabase:
 
         monkeypatch.setattr(build_mod, "sha256_file", counting)
         first = verify_database(
-            tmp_path, select=["bosz/r500/m+0.00"], log=lambda *_: None
+            tmp_path, select=["bosz/r500/m+0.00"], log=None
         )
         assert len(calls) == 5  # script + 4 spectra, each read exactly once
         calls.clear()
         second = verify_database(
-            tmp_path, select=["bosz/r500/m+0.00"], log=lambda *_: None
+            tmp_path, select=["bosz/r500/m+0.00"], log=None
         )
         assert calls == []  # every answer served by the learned cache
         assert first.products == second.products
@@ -1414,7 +1415,7 @@ class TestVerifyDatabase:
         monkeypatch.setattr(build_mod, "write_manifest", counting_write)
 
         verify_database(
-            tmp_path, select=["bosz/r500/m+0.00"], log=lambda *_: None
+            tmp_path, select=["bosz/r500/m+0.00"], log=None
         )
 
         # 4 backfills at a threshold of 2: two mid-pass flushes plus the
@@ -1423,7 +1424,7 @@ class TestVerifyDatabase:
 
     def test_requires_a_blueprint(self, tmp_path):
         with pytest.raises(ValueError, match="no blueprint declared"):
-            verify_database(tmp_path, log=lambda *_: None)
+            verify_database(tmp_path, log=None)
 
     def test_product_directory_without_manifest_fails_loudly(self, tmp_path):
         build_database(
@@ -1431,11 +1432,11 @@ class TestVerifyDatabase:
             declarations=[{"family": "bosz"}],
             session=_mirror_session(),
             select=["bosz/r500/m+0.00"],
-            log=lambda *_: None,
+            log=None,
         )
         (tmp_path / "bosz" / "r500" / "m+0.25").mkdir(parents=True)
         with pytest.raises(FileNotFoundError):
-            verify_database(tmp_path, log=lambda *_: None)
+            verify_database(tmp_path, log=None)
 
 
 class TestRegisterLocalProduct:
@@ -1554,7 +1555,7 @@ class TestMilesBlueprint:
             tmp_path,
             declarations=[{"family": "miles"}],
             session=self._session(),
-            log=lambda *_: None,
+            log=None,
         )
         manifest = read_manifest(tmp_path / "miles" / "library" / "all")
         assert manifest["release"] == "2011"
@@ -1589,9 +1590,9 @@ class TestMilesBlueprint:
             tmp_path,
             declarations=[{"family": "miles"}],
             session=self._session(),
-            log=lambda *_: None,
+            log=None,
         )
-        report = verify_database(tmp_path, log=lambda *_: None)
+        report = verify_database(tmp_path, log=None)
         (v,) = report.products
         assert v.label_path == "miles/library/all"
         assert v.state == "complete"
@@ -1601,7 +1602,7 @@ class TestMilesBlueprint:
         build_database(
             tmp_path, declarations=[{"family": "miles"}], dry_run=True
         )
-        out = capsys.readouterr().out
+        out = capsys.readouterr().err  # the plan is reporting, on stderr
         assert "miles/library/all: incomplete (3 part(s) to fetch)" in out
         assert "1 product(s)" in out
 
@@ -1710,3 +1711,99 @@ class TestDatabaseOpen:
                 label="m+0.00",
                 wave_path=tmp_path / "not-there.txt",
             )
+
+
+class TestDatabaseReportingAndCacheBypass:
+    def test_scan_reports_progress_and_summary(self, tmp_path, monkeypatch):
+        build_database(
+            tmp_path,
+            declarations=[{"family": "bosz"}],
+            select=["bosz/r500/m+0.00"],
+            session=_mirror_session(),
+            log=None,
+        )
+        monkeypatch.setattr("stellarlib.progress.PROGRESS_EVERY", 0.0)
+        lines: list[str] = []
+        report = scan_database(tmp_path, cache=False, log=lines.append)
+        assert lines[0].startswith("scanning 1 product(s) (")
+        assert "by reading every file" in lines[0]
+        assert any(ln.startswith("scanned 1 of 1 products (") for ln in lines)
+        assert lines[-1].startswith("scanned 1 product(s) in ")
+        summary = report.render_summary()
+        assert f"database: {tmp_path}" in summary
+        assert "bosz: 113 product(s)" in summary
+        assert "totals: complete 1, incomplete 112" in summary
+
+    def test_cache_false_reads_every_file_on_scan_and_verify(self, tmp_path):
+        build_database(
+            tmp_path,
+            declarations=[{"family": "bosz"}],
+            select=["bosz/r500/m+0.00"],
+            session=_mirror_session(),
+            log=None,
+        )
+        # corrupt a file in place preserving size and mtime: cache hits it, cache=False catches it
+        part = tmp_path / "bosz" / "r500" / "m+0.00" / SOLAR_NAMES[0]
+        st = part.stat()
+        raw = bytearray(part.read_bytes())
+        raw[0] ^= 0xFF
+        part.write_bytes(bytes(raw))
+        os.utime(part, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+        cached = scan_database(tmp_path, log=None)
+        mirror_cached = next(p for p in cached.products if p.label_path == "bosz/r500/m+0.00")
+        assert mirror_cached.state == "complete"
+
+        forced = scan_database(tmp_path, cache=False, log=None)
+        mirror_forced = next(p for p in forced.products if p.label_path == "bosz/r500/m+0.00")
+        assert mirror_forced.state == "incomplete"
+
+        verified = verify_database(
+            tmp_path, select=["bosz/r500/m+0.00"], cache=False, log=None
+        )
+        assert len(verified.products[0].nonconforming) == 1
+
+        with pytest.raises(ValueError, match="cannot be combined"):
+            scan_database(
+                tmp_path,
+                signature_cache=SignatureCache(tmp_path, writable=False),
+                cache=False,
+                log=None,
+            )
+
+    def test_log_none_silences_all_database_entry_points(self, tmp_path, capsys):
+        build_database(
+            tmp_path,
+            declarations=[{"family": "bosz"}],
+            select=["bosz/r500/m+0.00"],
+            session=_mirror_session(),
+            log=None,
+        )
+        build_database(tmp_path, dry_run=True, log=None)
+        scan_database(tmp_path, log=None)
+        verify_database(tmp_path, select=["bosz/r500/m+0.00"], log=None)
+        register_local_product(
+            tmp_path,
+            "bosz",
+            "local_sub",
+            [DATA / SOLAR_NAMES[0]],
+            note="quiet reg",
+            log=None,
+        )
+        captured = capsys.readouterr()
+        assert (captured.out, captured.err) == ("", "")
+
+    def test_default_log_routes_database_reporting_to_stderr(self, tmp_path, capsys):
+        build_database(
+            tmp_path,
+            declarations=[{"family": "bosz"}],
+            select=["bosz/r500/m+0.00"],
+            session=_mirror_session(),
+        )
+        verify_database(tmp_path, select=["bosz/r500/m+0.00"])
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "fetching " in captured.err
+        assert "verify bosz/r500/m+0.00" in captured.err
+        assert "refreshed database.json" in captured.err
+

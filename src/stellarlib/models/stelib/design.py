@@ -43,6 +43,7 @@ from stellarlib.models.stelib.reader import (
     parse_star_table,
     star_table_among,
 )
+from stellarlib.progress import say_err
 
 __all__ = [
     "ATLAS_NAME",
@@ -176,7 +177,7 @@ class StelibAdapter:
         directory: Path,
         *,
         session: requests.Session | None = None,
-        log: Callable[[str], None] = print,
+        log: Callable[[str], None] | None = say_err,
     ) -> Mapping:
         """Fetch one missing part over HTTP (streamed, hashed)."""
         if part.url is None:

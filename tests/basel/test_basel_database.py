@@ -61,7 +61,7 @@ class TestBlueprintDesigns:
 
     def test_dry_run_reports_three_products(self, tmp_path, capsys):
         build_database(tmp_path, declarations=[{"family": "basel"}], dry_run=True)
-        out = capsys.readouterr().out
+        out = capsys.readouterr().err  # the plan is reporting, on stderr
         assert "basel/2.2/library" in out
         assert "basel/3.1/library" in out
         assert "basel/format/readme" in out

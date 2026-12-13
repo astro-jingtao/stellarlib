@@ -73,6 +73,7 @@ from stellarlib.models.miles.reader import PARAMS_NAME_RE as miles_params_name, 
 from stellarlib.models.stelib.reader import TABLE_NAME, recognize_stelib_fits
 from stellarlib.models.tlusty.backend import _infer_release
 from stellarlib.models.tlusty.reader import parse_filename, recognize_tlusty
+from stellarlib.progress import Progress, reporter, say_err
 from stellarlib.registry import references
 
 __all__ = [
@@ -201,7 +202,9 @@ class _ManifestRecorder:
     would otherwise leave every arrived file present-but-unrecorded
     (classified ok with no integrity evidence, never re-verified); a
     chunked flush bounds that loss window at _MANIFEST_FLUSH_PARTS
-    arrivals without paying a JSON rewrite per part.
+    arrivals without paying a JSON rewrite per part. The recorder also
+    counts one fetch pass: the parts that landed, those whose fetch
+    failed on record, and the progress tracker the pass reports through.
     """
 
     def __init__(
@@ -214,12 +217,27 @@ class _ManifestRecorder:
         self.manifest = manifest
         self.cache = cache
         self.arrived = 0
+        self.progress: Progress | None = None
+        self.landed = 0
+        self.failed = 0
+
+    def start_pass(self, progress: Progress) -> None:
+        """Count the arrivals of one fetch pass into ``progress``."""
+        self.progress = progress
+        self.landed = 0
+        self.failed = 0
 
     def __call__(self, part: PartDesign, entry: dict) -> bool:
         """Record one arrival; True when it expands the design."""
         self.manifest["parts"][part.name] = entry
         if self.cache is not None and "sha256" in entry:
             self.cache.remember(self.directory / part.name, entry["sha256"])
+        if self.progress is not None:
+            if "sha256" in entry:
+                self.landed += 1
+                self.progress.step()
+            else:
+                self.failed += 1  # a recorded failed attempt, retried later
         self.arrived += 1
         if self.arrived % _MANIFEST_FLUSH_PARTS == 0:
             write_manifest(self.directory, self.manifest)
@@ -236,9 +254,9 @@ def _classify_pass(
     *,
     cache: SignatureCache | None,
     log: Callable[[str], None],
-) -> list[tuple[ProductDesign, PartVerdict, object]]:
-    """One scan/classify pass: the parts still missing, or [] when the
-    product holds nonconforming parts.
+) -> list[tuple[ProductDesign, PartVerdict, object]] | None:
+    """One scan/classify pass: the parts still missing, [] when the
+    product lacks none, or None when it holds nonconforming parts.
 
     Invariant: a product with nonconforming parts is never completed by
     the builder — checksum validity proves integrity, not design
@@ -256,7 +274,7 @@ def _classify_pass(
             "product left for human review, nothing fetched"
         )
         write_manifest(directory, manifest)
-        return []
+        return None
     return [
         (design, v, p) for v, p in zip(verdicts, design.parts)
         if v.kind == VerdictKind.MISSING
@@ -272,7 +290,6 @@ def _fetch_part(
 ) -> tuple:
     """Fetch one pending part; returns (part, manifest entry)."""
     current, _verdict, part = pending_item
-    log(f"  fetch {part.name}")
     entry = dict(
         adapter.fetch_part(
             current, part, directory, session=session_of(), log=log
@@ -423,14 +440,23 @@ def _build_product(
     design = adapter.expand_design(design, directory)
     record = _ManifestRecorder(directory, manifest, cache)
 
+    fetched_any = False
     while True:
         pending = _classify_pass(
             design, adapter, directory, manifest, cache=cache, log=log
         )
+        if pending is None:
+            break  # left for human review: the NOTICE above says why
         if not pending:
+            if not fetched_any:
+                log(f"keep verified {design.directory_name}")
             break
         # a pass ends early only when a bulk manifest part arrives and
         # the design expands; the next pass then covers the listed files
+        fetched_any = True
+        log(f"fetching {len(pending)} part(s) of {design.directory_name}")
+        progress = Progress(log, "fetched", "parts", total=len(pending))
+        record.start_pass(progress)
         if workers <= 1:
             expanded = _fetch_sequential(
                 pending, session, adapter, directory, log=log, record=record
@@ -439,6 +465,15 @@ def _build_product(
             expanded = _fetch_parallel(
                 pending, workers, session_factory, adapter, directory,
                 log=log, record=record,
+            )
+        log(
+            f"fetched {record.landed} of {len(pending)} part(s) of "
+            f"{design.directory_name} in {progress.seconds} s"
+        )
+        if record.failed:
+            log(
+                f"  {record.failed} fetch attempt(s) failed on record "
+                "(part stays missing; retried on the next build)"
             )
         if not expanded:
             break
@@ -538,7 +573,7 @@ def build_database(
     session: requests.Session | None = None,
     dry_run: bool = False,
     select: Iterable[str] | None = None,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] | None = say_err,
     workers: int = 1,
     session_factory: Callable[[], requests.Session] | None = None,
 ) -> Database | None:
@@ -581,7 +616,12 @@ def build_database(
     exactly where this one stopped. ``session`` (a single session) is
     the sequential path's injection point and cannot be combined with
     ``workers > 1``.
+
+    ``log`` receives one line per report — the plan of a dry run, every
+    NOTICE, and the start, periodic progress, and end of each scan and
+    fetch pass; ``None`` turns the reporting off.
     """
+    log = reporter(log)
     root = Path(database)
     _check_fetch_mode(session, session_factory, workers)
     merged = _merge_designs(root, declarations)
@@ -600,14 +640,15 @@ def build_database(
             root,
             declarations=list(declarations or []),
             signature_cache=SignatureCache(root, writable=False),
+            log=log,
         )
         _report_dry_run(report, patterns, log)
         return None
 
     root.mkdir(parents=True, exist_ok=True)
     _write_designs(root, merged)
-    cache = SignatureCache(root)
-    report = scan_database(root, signature_cache=cache)
+    hash_cache = SignatureCache(root)
+    report = scan_database(root, signature_cache=hash_cache, log=log)
 
     own_session = False
     if session is None:
@@ -627,11 +668,11 @@ def build_database(
                 product.design, adapter, root,
                 session=session, log=log,
                 workers=workers, session_factory=session_factory,
-                cache=cache,
+                cache=hash_cache,
             )
 
-        refresh_inventory(root)
-        cache.save_if_dirty()
+        refresh_inventory(root, log=log)
+        hash_cache.save_if_dirty()
         return open_database(root)
     finally:
         if own_session:
@@ -700,13 +741,14 @@ def _verify_part(
     part: PartDesign,
     directory: Path,
     recorded: dict | None,
-    cache: SignatureCache,
+    cache: SignatureCache | None,
 ) -> _PartOutcome:
     """Judge one part for the verifier — the same verdicts as
     ``classify_part_generic``, plus the backfill case (present on disk,
     no recorded sha256), with the digest returned so the caller records
     it. Never touches the manifest; safe to run on worker threads (the
-    cache is only peeked, never mutated)."""
+    cache is only peeked, never mutated; without one, every file is
+    read)."""
     path = directory / part.name
     try:
         st = path.stat()
@@ -729,7 +771,7 @@ def _verify_part(
             None,
             False,
         )
-    digest = cache.peek(str(path), st.st_size, st.st_mtime_ns)
+    digest = None if cache is None else cache.peek(str(path), st.st_size, st.st_mtime_ns)
     computed = digest is None
     if computed:
         digest = sha256_file(path)
@@ -751,7 +793,7 @@ def _judge_parts(
     design: ProductDesign,
     directory: Path,
     parts: dict,
-    cache: SignatureCache,
+    cache: SignatureCache | None,
     workers: int,
 ) -> list[_PartOutcome]:
     """Judge every designed part of one product.
@@ -775,7 +817,7 @@ def _apply_verify_outcomes(
     parts: dict,
     directory: Path,
     manifest: dict,
-    cache: SignatureCache,
+    cache: SignatureCache | None,
 ) -> tuple[int, int, int, list[tuple[str, str]]]:
     """Fold judged outcomes into counts and manifest backfills.
 
@@ -787,7 +829,7 @@ def _apply_verify_outcomes(
     nonconforming: list[tuple[str, str]] = []
     arrivals = 0
     for outcome in outcomes:
-        if outcome.computed and outcome.digest is not None:
+        if cache is not None and outcome.computed and outcome.digest is not None:
             cache.remember(directory / outcome.part.name, outcome.digest)
         if outcome.kind == "ok":
             recorded_ok += 1
@@ -811,7 +853,8 @@ def _apply_verify_outcomes(
             arrivals += 1
             if arrivals % _MANIFEST_FLUSH_PARTS == 0:
                 write_manifest(directory, manifest)
-                cache.save_if_dirty()
+                if cache is not None:
+                    cache.save_if_dirty()
         else:
             nonconforming.append((outcome.part.name, outcome.reason or ""))
     return recorded_ok, missing, backfilled, nonconforming
@@ -822,7 +865,7 @@ def _verify_product(
     adapter: FamilyAdapter,
     root: Path,
     *,
-    cache: SignatureCache,
+    cache: SignatureCache | None,
     workers: int = 1,
 ) -> ProductVerification:
     """Verify one product in place: judge every designed part, backfill
@@ -841,7 +884,8 @@ def _verify_product(
     )
     if backfilled:
         write_manifest(directory, manifest)
-    cache.save_if_dirty()
+    if cache is not None:
+        cache.save_if_dirty()
     return ProductVerification(
         design.directory_name,
         directory,
@@ -852,18 +896,54 @@ def _verify_product(
     )
 
 
+def _log_product_verification(
+    name: str,
+    verification: ProductVerification,
+    log: Callable[[str], None],
+) -> None:
+    if verification.directory is None:
+        log(f"{name}: absent (never fetched)")
+        return
+    log(
+        f"{name}: {verification.state} "
+        f"({verification.recorded_ok} verified, "
+        f"{verification.backfilled} backfilled, "
+        f"{verification.missing} missing, "
+        f"{len(verification.nonconforming)} nonconforming)"
+    )
+
+
+def _plan_verifications(
+    root: Path,
+    designs: dict[str, tuple[ProductDesign, FamilyAdapter]],
+    patterns: list[str] | None,
+) -> list[tuple[str, ProductDesign, FamilyAdapter, bool]]:
+    planned = []
+    for name in _apply_select(list(designs), patterns):
+        design, adapter = designs[name]
+        directory = root / design.directory_name
+        present = directory.exists()
+        if present:
+            design = adapter.expand_design(design, directory)
+        planned.append((name, design, adapter, present))
+    return planned
+
+
 def verify_database(
     database: str | Path,
     select: Iterable[str] | None = None,
     workers: int = 1,
-    log: Callable[[str], None] = print,
+    *,
+    cache: bool = True,
+    log: Callable[[str], None] | None = say_err,
 ) -> VerifyReport:
     """One full-integrity pass over a database, against its blueprint.
 
     Every product the blueprint declares is judged in place. Recorded
     parts are verified against both recorded quantities (size, then
     sha256 — served from the database's signature cache, so unchanged
-    files cost one stat); present parts with no recorded sha256 — files
+    files cost one stat; ``cache=False`` reads every file instead, the
+    force-full-check mode); present parts with no recorded sha256 — files
     whose fetch round completed but whose manifest write was lost — are
     hashed in place and their evidence recorded (``evidence:
     sha256_verified_in_place``), which is the backfill that turns
@@ -881,17 +961,20 @@ def verify_database(
     worker threads only stat, peek, and hash, and a hashing error fails
     the run loudly having written nothing for the failing product.
 
+    ``log`` receives one line per product and the periodic progress of
+    the pass; ``None`` turns the reporting off.
+
     The pass covers blueprint products; registered local products
     (``register_local_product``) carry complete evidence by
     construction and are not its subject.
     """
+    log = reporter(log)
     root = Path(database)
     if workers < 1:
         raise ValueError(f"workers must be >= 1; got {workers}")
     if not root.is_dir():
         raise NotADirectoryError(root)
-    declarations = _merge_designs(root, None)
-    if not declarations:
+    if not _merge_designs(root, None):
         raise ValueError(
             "no blueprint declared: verify_database judges parts against "
             "the database's design.json — declare it once with "
@@ -901,30 +984,24 @@ def verify_database(
     if patterns is not None and not patterns:
         raise ValueError("select must not be an empty list")
 
-    designs = enumerate_designs(root)
-    cache = SignatureCache(root)
+    planned = _plan_verifications(root, enumerate_designs(root), patterns)
+    hash_cache = SignatureCache(root) if cache else None
+    progress = Progress(log, "verified", "parts", total=sum(len(d.parts) for _, d, _, _ in planned))
     verifications: list[ProductVerification] = []
-    for name in _apply_select(list(designs), patterns):
-        design, adapter = designs[name]
+    for name, design, adapter, present in planned:
         log(f"verify {name} ({len(design.parts)} designed part(s))")
         verification = _verify_product(
-            design, adapter, root, cache=cache, workers=workers
+            design, adapter, root, cache=hash_cache, workers=workers
         )
         verifications.append(verification)
-        if verification.directory is None:
-            log(f"{name}: absent (never fetched)")
-        else:
-            log(
-                f"{name}: {verification.state} "
-                f"({verification.recorded_ok} verified, "
-                f"{verification.backfilled} backfilled, "
-                f"{verification.missing} missing, "
-                f"{len(verification.nonconforming)} nonconforming)"
-            )
+        _log_product_verification(name, verification, log)
+        if present:
+            for _ in design.parts:
+                progress.step()
     total_backfilled = sum(v.backfilled for v in verifications)
     total_nonconforming = sum(len(v.nonconforming) for v in verifications)
     log(
-        f"total: {len(verifications)} product(s) judged; "
+        f"total: {len(verifications)} product(s) judged in {progress.seconds} s; "
         f"{total_backfilled} part(s) backfilled, {total_nonconforming} "
         "nonconforming (human decision, never touched)"
     )
@@ -1011,6 +1088,7 @@ def register_local_product(
     *,
     note: str,
     copy: bool = True,
+    log: Callable[[str], None] | None = say_err,
 ) -> ProductRecord:
     """Register locally held files as a product of the database.
 
@@ -1020,8 +1098,12 @@ def register_local_product(
     the product directory (self-contained, portable; only relative paths
     recorded). With ``copy=False`` the files stay where they are and the
     MANIFEST records their absolute paths (``by_reference``) — right for
-    large in-place sets, at the cost of portability.
+    large in-place sets, at the cost of portability. Every file is
+    hashed where it is registered; ``log`` receives the start, periodic
+    progress, and end of that hashing and of the inventory refresh, and
+    ``None`` turns the reporting off.
     """
+    log = reporter(log)
     root = Path(database)
     root.mkdir(parents=True, exist_ok=True)
     path_list = [Path(f) for f in files]
@@ -1044,8 +1126,17 @@ def register_local_product(
     target_dir = root / family / collection / label
     target_dir.mkdir(parents=True, exist_ok=True)
     cache = SignatureCache(root)
+    total_bytes = sum(p.stat().st_size for p in path_list)
+    log(
+        f"hashing {len(path_list)} file(s) ({total_bytes:,} bytes) to register "
+        f"{family}/{collection}/{label}"
+    )
+    progress = Progress(
+        log, "hashed", "files", total=len(path_list), total_bytes=total_bytes
+    )
     parts: dict[str, dict] = {}
     for src in path_list:
+        before = progress.size
         if copy:
             dest = target_dir / src.name
             if src.resolve() != dest.resolve():
@@ -1054,8 +1145,9 @@ def register_local_product(
         else:
             dest = src
             recorded_path = str(src.resolve())
-        digest = sha256_file(dest)
+        digest = sha256_file(dest, on_bytes=progress.advance)
         cache.remember(dest, digest)
+        progress.finish_item(src.stat().st_size, before)
         parts[src.name] = {
             "file": src.name,
             "path": recorded_path,
@@ -1064,6 +1156,10 @@ def register_local_product(
             "retrieved_at": _now_iso(),
             "url": None,
         }
+    log(
+        f"hashed {len(path_list)} file(s) ({total_bytes:,} bytes) to register "
+        f"{family}/{collection}/{label} in {progress.seconds} s"
+    )
     manifest = ManifestHeader(
         family=family,
         release=release,
@@ -1079,7 +1175,7 @@ def register_local_product(
     manifest["parts"] = parts
     write_manifest(target_dir, manifest)
     cache.save_if_dirty()
-    refresh_inventory(root)
+    refresh_inventory(root, log=log)
     return ProductRecord(directory=target_dir, manifest=manifest)
 
 

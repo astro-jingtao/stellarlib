@@ -43,6 +43,7 @@ from stellarlib.database.design import (
 )
 from stellarlib.database.signature_cache import SignatureCache
 from stellarlib.exceptions import SourceUnavailableError
+from stellarlib.progress import say_err
 
 __all__ = [
     "BOSZ_ADAPTER",
@@ -358,7 +359,7 @@ class BoszAdapter:
         directory: Path,
         *,
         session: requests.Session | None = None,
-        log: Callable[[str], None] = print,
+        log: Callable[[str], None] | None = say_err,
     ) -> Mapping:
         """Fetch one missing part over HTTP (streamed, hashed)."""
         if part.url is None:

@@ -6,6 +6,7 @@ copied between machines, never merged.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 from stellarlib import __version__
 from stellarlib.database.core import Database
 from stellarlib.database.scan import scan_database, write_status
+from stellarlib.progress import reporter, say_err
 from stellarlib.registry.docs import render_documentation
 
 __all__ = ["refresh_inventory"]
@@ -22,9 +24,16 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def refresh_inventory(root: Path) -> None:
-    """Regenerate database.json, README.md, doc snapshot, and db_status."""
+def refresh_inventory(
+    root: Path, *, log: Callable[[str], None] | None = say_err
+) -> None:
+    """Regenerate database.json, README.md, doc snapshot, and db_status.
 
+    The status report is a scan of the products, so the refresh reports
+    that scan's progress through ``log``; ``None`` turns it off.
+    """
+
+    log = reporter(log)
     root = Path(root)
     products = Database(root).products
     inventory = {
@@ -89,7 +98,11 @@ def refresh_inventory(root: Path) -> None:
         _f.write("\n".join(lines) + "\n")
     with open(root / "unified-parameters.md", "w", encoding="utf-8", newline="\n") as _f:
         _f.write(render_documentation())
-    write_status(scan_database(root))
+    write_status(scan_database(root, log=log))
+    log(
+        f"refreshed database.json, README.md, unified-parameters.md, db_status.* "
+        f"at {root}"
+    )
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:

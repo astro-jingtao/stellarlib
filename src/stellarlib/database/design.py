@@ -23,6 +23,7 @@ import requests
 
 from stellarlib.database.signature_cache import SignatureCache
 from stellarlib.integrity import sha256_file
+from stellarlib.progress import Progress, reporter, say_err
 
 __all__ = [
     "FETCH_USER_AGENT",
@@ -159,12 +160,25 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _content_length(response: object) -> int | None:
+    headers = getattr(response, "headers", None)
+    if not headers:
+        return None
+    raw = headers.get("content-length") or headers.get("Content-Length")
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def fetch_streamed_part(
     part: PartDesign,
     directory: Path,
     *,
     session: requests.Session | None = None,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] | None = say_err,
 ) -> Mapping:
     """Fetch one designed part over HTTP into its product directory.
 
@@ -173,8 +187,11 @@ def fetch_streamed_part(
     mapping is the part's MANIFEST entry. An HTTP 404 is returned as a
     recorded failed attempt (the part stays missing — no publication
     claim is inferred from a status); every other transport error
-    propagates. A ``None`` session creates a plain one.
+    propagates. A ``None`` session creates a plain one. A download still
+    running when the progress interval has elapsed reports its bytes; a
+    ``None`` ``log`` reports nothing.
     """
+    log = reporter(log)
     own_session = session is None
     if own_session:
         session = requests.Session()
@@ -194,10 +211,12 @@ def fetch_streamed_part(
                 "attempted_at": _now_iso(),
             }
         response.raise_for_status()
+        progress = Progress(log, "downloaded", total_bytes=_content_length(response))
         with open(tmp, "wb") as fh:
             for chunk in response.iter_content(chunk_size=_FETCH_CHUNK):
                 fh.write(chunk)
                 digest.update(chunk)
+                progress.advance(len(chunk))
         tmp.replace(target)
         return {
             "file": part.name,
@@ -251,7 +270,7 @@ class FamilyAdapter(Protocol):
         directory: Path,
         *,
         session: requests.Session | None = None,
-        log: Callable[[str], None] = print,
+        log: Callable[[str], None] | None = say_err,
     ) -> Mapping:
         """Fetch one missing part; returns its manifest parts entry.
 

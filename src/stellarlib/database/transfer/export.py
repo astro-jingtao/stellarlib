@@ -21,6 +21,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 from stellarlib import __version__
 from stellarlib.database.build import _apply_select
@@ -28,6 +29,7 @@ from stellarlib.database.manifest import read_manifest
 from stellarlib.database.scan import scan_database
 from stellarlib.database.signature_cache import SignatureCache
 from stellarlib.integrity import sha256_file
+from stellarlib.progress import Progress, child_stdout, reporter, say_err
 
 __all__ = [
     "ExportResult",
@@ -69,13 +71,84 @@ def _recorded_shas(directory: Path) -> dict[str, str]:
     }
 
 
+def _gather_export_files(
+    root: Path, present: list, selected: set[str]
+) -> list[tuple[object, list[tuple[Path, str, int, str | None]]]]:
+    collected = []
+    for product in present:
+        if product.design.directory_name not in selected:
+            continue
+        recorded = _recorded_shas(product.directory)
+        files = [
+            (
+                path,
+                path.relative_to(root).as_posix(),
+                path.stat().st_size,
+                recorded.get(path.relative_to(product.directory).as_posix()),
+            )
+            for path in sorted(product.directory.rglob("*"))
+            if path.is_file()
+        ]
+        collected.append((product, files))
+    return collected
+
+
+def _collect_export_entries(
+    collected: list[tuple[object, list[tuple[Path, str, int, str | None]]]],
+    *,
+    checksums: str,
+    log: Callable[[str], None],
+) -> tuple[list[dict], int, int]:
+    unrecorded = [
+        (path, size)
+        for _, files in collected
+        for path, _rel, size, recorded_sha in files
+        if recorded_sha is None and checksums == "all"
+    ]
+    digests: dict[Path, str] = {}
+    if unrecorded:
+        unrecorded_bytes = sum(size for _, size in unrecorded)
+        log(f"hashing {len(unrecorded)} unrecorded file(s) ({unrecorded_bytes:,} bytes)")
+        hash_progress = Progress(
+            log, "hashed", "files", total=len(unrecorded), total_bytes=unrecorded_bytes
+        )
+        for path, size in unrecorded:
+            before = hash_progress.size
+            digests[path] = sha256_file(path, on_bytes=hash_progress.advance)
+            hash_progress.finish_item(size, before)
+        log(f"hashed {len(unrecorded)} unrecorded file(s) in {hash_progress.seconds} s")
+
+    entries = []
+    total_bytes = 0
+    total_files = 0
+    for product, files in collected:
+        file_entries = []
+        for path, rel, size, recorded_sha in files:
+            digest = digests[path] if (recorded_sha is None and checksums == "all") else recorded_sha
+            file_entries.append({"path": rel, "size_bytes": size, "sha256": digest})
+            total_bytes += size
+            total_files += 1
+        entries.append(
+            {
+                "product": product.design.directory_name,
+                "family": product.design.family,
+                "collection": product.design.collection,
+                "label": product.design.label,
+                "kind": product.design.kind,
+                "state": product.state,
+                "files": file_entries,
+            }
+        )
+    return entries, total_files, total_bytes
+
+
 def export_database(
     database: str | Path,
     select: list[str] | None = None,
     name: str = "selection",
     *,
     checksums: str = "recorded",
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] | None = say_err,
 ) -> ExportResult:
     """Write a selection of one database to ``<db>/export/<name>/``.
 
@@ -86,9 +159,11 @@ def export_database(
     materialization state, never a selection condition. Shas come from
     the MANIFESTs as recorded; ``checksums="all"`` hashes the
     unrecorded files too, making the plan end-to-end verifiable at the
-    cost of reading every selected byte.
+    cost of reading every selected byte. The scan and that hashing
+    report their progress through ``log``; ``None`` turns it off.
     """
 
+    log = reporter(log)
     root = Path(database)
     if not root.is_dir():
         raise NotADirectoryError(f"{root} is not a database directory")
@@ -97,7 +172,7 @@ def export_database(
             f"checksums must be 'recorded' or 'all'; got {checksums!r}"
         )
     report = scan_database(
-        root, signature_cache=SignatureCache(root, writable=False)
+        root, signature_cache=SignatureCache(root, writable=False), log=log
     )
     present = [p for p in report.products if p.directory is not None]
     selected = _apply_select(
@@ -109,38 +184,10 @@ def export_database(
             f"{outdir} already exists; choose another name or remove it"
         )
 
-    selected_set = set(selected)
-    entries = []
-    total_bytes = 0
-    total_files = 0
-    for product in present:
-        if product.design.directory_name not in selected_set:
-            continue
-        recorded = _recorded_shas(product.directory)
-        files = []
-        for path in sorted(product.directory.rglob("*")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(root).as_posix()
-            sha = recorded.get(path.relative_to(product.directory).as_posix())
-            if sha is None and checksums == "all":
-                sha = sha256_file(path)
-            files.append(
-                {"path": rel, "size_bytes": path.stat().st_size, "sha256": sha}
-            )
-            total_bytes += path.stat().st_size
-            total_files += 1
-        entries.append(
-            {
-                "product": product.design.directory_name,
-                "family": product.design.family,
-                "collection": product.design.collection,
-                "label": product.design.label,
-                "kind": product.design.kind,
-                "state": product.state,
-                "files": files,
-            }
-        )
+    collected = _gather_export_files(root, present, set(selected))
+    entries, total_files, total_bytes = _collect_export_entries(
+        collected, checksums=checksums, log=log
+    )
 
     plan = {
         "stellarlib_version": __version__,
@@ -190,22 +237,26 @@ def _export_readme(root: Path, name: str, plan: dict) -> str:
         "## Sending\n"
         "\n"
         "```bash\n"
-        f"rsync -a --info=progress2 --files-from={root / 'export' / name / 'files.rsync'} "
+        f"rsync -ar --progress --files-from={root / 'export' / name / 'files.rsync'} "
         f"{root}/ user@host:/path/to/target-db/\n"
         "```\n"
         "\n"
+        "`-r` is spelled out: files.rsync lists product directories, and "
+        "under `--files-from` `-a` alone recurses into none of them.\n"
+        "\n"
         "Without rsync: copy every path listed in files.txt from a matching "
         "tree into the target database root, or use the merge channel "
-        "(stellarlib.merge_database).\n"
+        "(`from stellarlib.database.transfer.merge import merge_database`).\n"
         "\n"
         "## Receiving\n"
         "\n"
         "1. the data lands under the target database root — any subset of "
         "product directories is itself a legal database;\n"
-        "2. verify the copy: "
-        "`stellarlib.verify_transfer(<target-db>, <target-db>/export/"
+        "2. verify the copy: `from stellarlib.database.transfer.export "
+        "import verify_transfer`; "
+        "`verify_transfer(<target-db>, <target-db>/export/"
         f"{name}/transfer.json)`;\n"
-        "3. import: `stellarlib.merge_database(<source-db>, <target-db>)` "
+        "3. import: `merge_database(<landed-copy>, <target-db>)` "
         "— the default no-verify merge invalidates exactly the migrated "
         "files' signature-cache entries, so the next verify_database "
         "re-hashes them once; `verify=True` hashes every copied part "
@@ -243,28 +294,49 @@ class VerifyReport:
         )
 
 
-def verify_transfer(database: str | Path, plan_path: str | Path) -> VerifyReport:
+def verify_transfer(
+    database: str | Path,
+    plan_path: str | Path,
+    *,
+    log: Callable[[str], None] | None = say_err,
+) -> VerifyReport:
     """Check every recorded file of an export plan against a database.
 
     Files the plan carries a sha for are hashed; the rest (exported
     without ``checksums="all"`` from unrecorded files) are checked for
-    presence and size.
+    presence and size. The pass says how much it is about to check,
+    reports its progress while it runs, and says how long it took;
+    ``log=None`` turns the reporting off — the report carries every
+    finding either way.
     """
+    log = reporter(log)
     root = Path(database)
     plan = json.loads(Path(plan_path).read_text(encoding="utf-8"))
     report = VerifyReport(database=root, plan_path=Path(plan_path))
-    for entry in plan["products"]:
-        for file_entry in entry["files"]:
-            rel = file_entry["path"]
-            path = root / rel
-            report.checked_files += 1
-            if not path.is_file():
-                report.missing.append(rel)
-                continue
-            if file_entry["size_bytes"] != path.stat().st_size:
-                report.size_mismatches.append(rel)
-            if file_entry["sha256"] and sha256_file(path) != file_entry["sha256"]:
-                report.sha_mismatches.append(rel)
+    file_entries = [file_entry for entry in plan["products"] for file_entry in entry["files"]]
+    total_bytes = sum(file_entry["size_bytes"] for file_entry in file_entries)
+    log(f"verifying {len(file_entries)} file(s) ({total_bytes:,} bytes) against {plan_path}")
+    progress = Progress(
+        log, "verified", "files", total=len(file_entries), total_bytes=total_bytes
+    )
+    for file_entry in file_entries:
+        rel = file_entry["path"]
+        path = root / rel
+        report.checked_files += 1
+        before = progress.size
+        if not path.is_file():
+            report.missing.append(rel)
+            progress.finish_item(file_entry["size_bytes"], before)
+            continue
+        if file_entry["size_bytes"] != path.stat().st_size:
+            report.size_mismatches.append(rel)
+        if (
+            file_entry["sha256"]
+            and sha256_file(path, on_bytes=progress.advance) != file_entry["sha256"]
+        ):
+            report.sha_mismatches.append(rel)
+        progress.finish_item(file_entry["size_bytes"], before)
+    log(f"verified {len(file_entries)} file(s) in {progress.seconds} s")
     return report
 
 
@@ -272,12 +344,18 @@ def verify_transfer(database: str | Path, plan_path: str | Path) -> VerifyReport
 
 
 def rsync_command(database: str | Path, export_dir: str | Path, destination: str) -> str:
-    """The transport command for one export (assembled, not run)."""
+    """The transport command for one export (assembled, not run).
+
+    ``-r`` is spelled out: ``files.rsync`` lists product directories, and
+    under ``--files-from`` ``-a`` recurses into none of them on its own.
+    ``--progress`` is the form every rsync carries (openrsync has no
+    ``--info=`` flags).
+    """
     database = Path(database)
     export_dir = Path(export_dir)
     return (
-        f"rsync -a --info=progress2 "
-        f"--files-from={export_dir / 'files.rsync'} {database}/ {destination}"
+        f"rsync -ar --progress --files-from={export_dir / 'files.rsync'} "
+        f"{database}/ {destination}"
     )
 
 
@@ -286,9 +364,15 @@ def run_rsync(
     export_dir: str | Path,
     destination: str,
     *,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] | None = say_err,
 ) -> None:
-    """Execute the rsync transport (the command above, run as-is)."""
+    """Execute the rsync transport (the command above, run as-is).
+
+    The command is logged, then run with the progress rsync prints for
+    its ``--progress`` following the reporting: standard error beside the
+    default log, nowhere when ``log`` is ``None``. rsync's own errors stay
+    on the inherited standard error; a failing run raises.
+    """
     if shutil.which("rsync") is None:
         raise FileNotFoundError(
             "rsync is not on PATH; use the copy channel (merge_database) "
@@ -298,11 +382,14 @@ def run_rsync(
     export_dir = Path(export_dir)
     command = [
         "rsync",
-        "-a",
-        "--info=progress2",
+        "-ar",
+        "--progress",
         f"--files-from={export_dir / 'files.rsync'}",
         f"{database}/",
         destination,
     ]
+    log = reporter(log)
     log(" ".join(command))
-    subprocess.run(command, check=True)
+    started = time.monotonic()
+    subprocess.run(command, check=True, stdout=child_stdout(log))
+    log(f"rsync finished in {int(time.monotonic() - started)} s")
