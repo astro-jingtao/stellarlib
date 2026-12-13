@@ -12,11 +12,13 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 
 import pytest
+from tools.database.db_backup import main
 
 from stellarlib.database.signature_cache import SIGNATURE_CACHE_NAME, SignatureCache
 from stellarlib.database.transfer.backup import (
@@ -121,6 +123,26 @@ def _failing_rsync(tmp_path: Path, monkeypatch, reason: str, *, when: str = "") 
     (standin / "rsync").write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
     (standin / "rsync").chmod(0o755)
     monkeypatch.setenv("PATH", f"{standin}{os.pathsep}{os.environ['PATH']}")
+
+
+def _wrap_rsync(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, after: str) -> None:
+    """Wrap rsync on PATH, restoring the original PATH for the real binary
+    so openrsync's local ``--server`` child does not re-enter the wrapper."""
+    real = shutil.which("rsync")
+    assert real is not None
+    orig_path = os.environ["PATH"]
+    wrapper = tmp_path / "bin" / "rsync"
+    wrapper.parent.mkdir(exist_ok=True)
+    wrapper.write_text(
+        f"#!/bin/sh\n"
+        f'PATH={shlex.quote(orig_path)} {shlex.quote(real)} "$@"\n'
+        f"status=$?\n"
+        f"{after}\n"
+        f"exit $status\n",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{wrapper.parent}{os.pathsep}{orig_path}")
 
 
 def _restored(target: Path) -> dict[str, str]:
@@ -525,6 +547,19 @@ class TestPushAndVerify:
         assert str(caught.value) == f"rsync failed (23): {_DISK_FULL}"
         assert isinstance(caught.value.__cause__, subprocess.CalledProcessError)
 
+    def test_a_failed_push_rsync_is_an_rsync_error(
+        self, database, repository, tmp_path, monkeypatch
+    ):
+        """The push runs with live progress and captures nothing; its
+        failure still surfaces as RsyncError, naming the exit status."""
+        create_backup(database, log=None)
+        _failing_rsync(tmp_path, monkeypatch, _DISK_FULL, when="--progress")
+        with pytest.raises(RsyncError) as caught:
+            push_backup(database, repository, log=None)
+        assert str(caught.value) == "rsync failed (23)"
+        assert isinstance(caught.value.__cause__, subprocess.CalledProcessError)
+        assert remote_versions(repository, log=None) == []
+
     def test_push_never_rewrites_another_databases_manifest(self, database, repository, tmp_path):
         create_backup(database, destination=repository, log=None)
         push_backup(database, repository, log=None)
@@ -921,3 +956,313 @@ class TestLogOffAndDefaultStream:
         assert captured.out == ""
         assert "pushed version 1" in captured.err
         assert "restored version 1" in captured.err
+
+
+class TestTool:
+    def test_the_whole_flow_over_the_remote_protocol_via_cli(self, database, tmp_path, monkeypatch):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        shell = tmp_path / "fakersh"
+        shell.write_text('#!/bin/sh\nshift\nexec "$@"\n', encoding="utf-8")
+        shell.chmod(0o755)
+        monkeypatch.setenv("RSYNC_RSH", str(shell))
+        destination = f"othermachine:{repo}/"
+        assert main(["backup", str(database), "--destination", destination]) == 0
+        assert verify_backup(database, destination, log=None).ok
+        objects = sorted(p for p in (repo / "objects").rglob("*") if p.is_file())
+        objects[0].unlink()
+        objects[1].write_bytes(objects[1].read_bytes()[:-1])
+        assert main(["verify", str(database), "--destination", destination]) == 1
+        assert main(["push", str(database), "--destination", destination]) == 0
+        assert main(["verify", "--checksum", str(database), "--destination", destination]) == 0
+        target = tmp_path / "restored"
+        assert main(["restore", "--destination", destination, "--target", str(target)]) == 0
+        assert _restored(target) == _backed_up(database)
+        assert main(["list", "--destination", destination]) == 0
+
+    def test_create_consults_the_destination_but_never_pushes(self, database, repository, capsys):
+        assert main(["create", str(database), "--destination", repository]) == 0
+        assert "version 1" in capsys.readouterr().out
+        assert remote_versions(repository, log=None) == []
+        assert not (Path(repository) / "objects").exists()
+        assert main(["create", str(database), "--destination", repository, "--no-cache"]) == 0
+        assert remote_versions(repository, log=None) == []
+
+    def test_backup_verify_restore_through_the_cli(self, database, repository, tmp_path, capsys):
+        assert main(["backup", str(database), "--destination", repository]) == 0
+        assert main(["verify", str(database), "--destination", repository]) == 0
+        target = tmp_path / "restored"
+        assert main(["restore", "--destination", repository, "--target", str(target)]) == 0
+        assert _restored(target) == _backed_up(database)
+        assert "restored version 1" in capsys.readouterr().err
+        assert main(["list", str(database), "--destination", repository]) == 0
+        assert "1 version(s)" in capsys.readouterr().out
+
+    def test_unrestorable_version_exits_one_with_notice_on_stderr(
+        self, database, repository, capsys
+    ):
+        create_backup(database, log=None)
+        (database / "README.md").unlink()
+        create_backup(database, log=None)
+        assert main(["push", str(database), "--destination", repository]) == 1
+        captured = capsys.readouterr()
+        assert "NOTICE version 1 is kept locally" in captured.err
+        assert "was not sent" in captured.err
+
+    def test_the_cli_reports_the_reason_a_failing_rsync_gave(
+        self, database, repository, tmp_path, capsys, monkeypatch
+    ):
+        _failing_rsync(tmp_path, monkeypatch, _DISK_FULL, when="manifests.txt")
+        create_backup(database, log=None)
+        assert main(["push", str(database), "--destination", repository]) == 2
+        lines = capsys.readouterr().err.splitlines()
+        assert lines[-1] == f"error: rsync failed (23): {_DISK_FULL}"
+        assert _object_count(repository) == 5
+        assert remote_versions(repository, log=None) == []
+
+    def test_only_an_rsync_failure_is_printed_as_an_error_line(
+        self, database, repository, tmp_path, monkeypatch, capsys
+    ):
+        _failing_rsync(tmp_path, monkeypatch, _DISK_FULL, when="manifests.txt")
+        create_backup(database, log=None)
+        assert main(["push", str(database), "--destination", repository]) == 2
+        lines = capsys.readouterr().err.splitlines()
+        assert lines[-1] == f"error: rsync failed (23): {_DISK_FULL}"
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr("tools.database.db_backup.push_backup", boom)
+        with pytest.raises(RuntimeError, match="boom"):
+            main(["push", str(database), "--destination", repository])
+
+    def test_the_log_keeps_its_place_beside_rsyncs_output_in_a_redirect(
+        self, database, repository, tmp_path, monkeypatch
+    ):
+        create_backup(database, log=None)
+        push_backup(database, repository, log=None)
+        _wrap_rsync(tmp_path, monkeypatch, 'echo "rsync has run"')
+        script = Path(main.__code__.co_filename)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "restore",
+                "--destination",
+                repository,
+                "--target",
+                str(tmp_path / "restored"),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == ""
+        lines = [line for line in result.stderr.replace("\r", "\n").splitlines() if line.strip()]
+        tags = {"pulling ": "pulling", "pull finished": "pull done", "rsync has run": "rsync"}
+        marks = [tag for line in lines for prefix, tag in tags.items() if line.startswith(prefix)]
+        assert marks == ["pulling", "rsync", "pull done"]
+        assert _restored(tmp_path / "restored") == _backed_up(database)
+
+    def test_backup_command_flushes_summary_before_push_rsync_in_a_redirect(
+        self, database, repository, tmp_path, monkeypatch
+    ):
+        _wrap_rsync(
+            tmp_path,
+            monkeypatch,
+            'case " $* " in *" --progress "*) echo "push rsync ran" ;; esac',
+        )
+        script = Path(main.__code__.co_filename)
+        result = subprocess.run(
+            [sys.executable, str(script), "backup", str(database), "--destination", repository],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert result.returncode == 0, result.stdout
+        lines = [line for line in result.stdout.replace("\r", "\n").splitlines() if line.strip()]
+        tags = {
+            "version 1 of ": "summary",
+            "pushing ": "pushing",
+            "push rsync ran": "rsync",
+            "push finished": "push done",
+        }
+        marks = [tag for line in lines for prefix, tag in tags.items() if line.startswith(prefix)]
+        assert marks == ["summary", "pushing", "rsync", "push done"]
+
+    def test_a_push_failing_under_live_progress_exits_two(
+        self, database, repository, tmp_path, monkeypatch, capfd
+    ):
+        create_backup(database, log=None)
+        _failing_rsync(tmp_path, monkeypatch, _DISK_FULL, when="--progress")
+        assert main(["push", str(database), "--destination", repository]) == 2
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert _DISK_FULL in captured.err  # rsync's own stderr, inherited
+        assert captured.err.splitlines()[-1] == "error: rsync failed (23)"
+        assert remote_versions(repository, log=None) == []
+
+    def test_list_without_a_database_or_a_destination_is_a_usage_error(self, capsys):
+        assert main(["list"]) == 2
+        captured = capsys.readouterr()
+        assert (captured.out, captured.err) == (
+            "",
+            "error: give a database and/or --destination\n",
+        )
+
+    def test_push_of_an_unrecorded_version_exits_two(self, database, repository, capsys):
+        assert main(["push", str(database), "--destination", repository]) == 2
+        captured = capsys.readouterr()
+        assert (captured.out, captured.err) == (
+            "",
+            f"error: {database} keeps no backup version; create one first\n",
+        )
+        assert not (Path(repository) / "objects").exists()
+
+
+class TestStreams:
+    def test_create_states_the_version_on_stdout_and_reports_on_stderr(self, database, capfd):
+        assert main(["create", str(database)]) == 0
+        captured = capfd.readouterr()
+        assert re.fullmatch(r"version 1 of .+\n", captured.out)
+        assert any(line.startswith("hashing ") for line in captured.err.splitlines())
+        manifest = database / "backup" / "versions" / "v0000001" / "manifest.json"
+        assert f"wrote {manifest}" in captured.err
+
+    def test_push_reports_on_stderr_with_rsyncs_own_output(
+        self, database, repository, tmp_path, monkeypatch, capfd
+    ):
+        create_backup(database, log=None)
+        _wrap_rsync(tmp_path, monkeypatch, 'echo "rsync has run"')
+        assert main(["push", str(database), "--destination", repository]) == 0
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert "pushing 5 object(s)" in captured.err
+        assert "rsync has run" in captured.err
+        assert "pushed version 1 (5 object(s) sent)" in captured.err
+
+    def test_list_prints_the_listing_on_stdout_alone(self, database, repository, capfd):
+        create_backup(database, log=None)
+        assert main(["list", str(database), "--destination", repository]) == 0
+        captured = capfd.readouterr()
+        assert captured.out.startswith(f"{database}: 1 version(s) kept locally\n")
+        assert captured.err == ""
+
+    def test_verify_states_its_findings_on_stdout_and_reports_on_stderr(
+        self, database, repository, capfd
+    ):
+        create_backup(database, log=None)
+        push_backup(database, repository, log=None)
+        assert main(["verify", str(database), "--destination", repository]) == 0
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert ": OK — " in captured.err
+        first = read_local_manifest(database, 1)["files"][0]["sha256"]
+        Path(repository, _object_path(first)).unlink()
+        assert main(["verify", str(database), "--destination", repository]) == 1
+        captured = capfd.readouterr()
+        assert captured.out == f"  missing: {first[:2]}/{first}\n"
+        assert ": FAILED — " in captured.err
+
+    def test_restore_reports_on_stderr(self, database, repository, tmp_path, capfd):
+        create_backup(database, log=None)
+        push_backup(database, repository, log=None)
+        target = tmp_path / "restored"
+        assert main(["restore", "--destination", repository, "--target", str(target)]) == 0
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert "restored version 1" in captured.err
+
+    def test_quiet_reports_nothing_and_states_each_outcome_on_stdout(
+        self, database, repository, tmp_path, monkeypatch, capfd
+    ):
+        _wrap_rsync(tmp_path, monkeypatch, 'echo "rsync has run"')
+        target = tmp_path / "restored"
+        commands = [
+            ["create", str(database), "--quiet"],
+            ["backup", str(database), "--destination", repository, "--quiet"],
+            ["verify", str(database), "--destination", repository, "--quiet"],
+            ["restore", "--destination", repository, "--target", str(target), "--quiet"],
+            ["list", str(database), "--destination", repository, "--quiet"],
+            ["push", str(database), "--destination", repository, "--quiet"],
+        ]
+        for command in commands:
+            assert main(command) == 0, command
+        captured = capfd.readouterr()
+        assert captured.err == ""
+        assert "rsync has run" not in captured.out
+        out = captured.out.splitlines()
+        assert out[0].startswith("version 1 of ")
+        assert out[1].startswith("version 2 of ")
+        assert out[2] == "pushed version 2 (5 object(s) sent)"
+        assert out[3].startswith(f"verify version 2 against {repository}: OK — ")
+        assert out[4].startswith("restored version 2 to ")
+        assert out[5].startswith(f"{database}: 2 version(s) kept locally")
+        assert out[-1] == "pushed version 2 (0 object(s) sent)"
+        assert _restored(target) == _backed_up(database)
+        missing = f"{tmp_path / 'missing'}/"
+        assert main(["verify", str(database), "--destination", missing, "--quiet"]) == 2
+        captured = capfd.readouterr()
+        assert captured.out == ""
+        assert "not reachable by rsync" in captured.err
+
+    def test_backup_states_the_version_on_stdout_and_reports_the_push_on_stderr(
+        self, database, repository, capfd
+    ):
+        assert main(["backup", str(database), "--destination", repository]) == 0
+        captured = capfd.readouterr()
+        assert re.fullmatch(r"version 1 of .+\n", captured.out)
+        assert "pushing 5 object(s)" in captured.err
+        assert "push finished in " in captured.err
+        assert remote_versions(repository, log=None) == [1]
+
+    def test_backup_without_a_push_states_the_version_on_stdout(self, database, repository, capfd):
+        assert main(["backup", str(database), "--destination", repository, "--dry-run"]) == 0
+        captured = capfd.readouterr()
+        assert re.fullmatch(r"planned version 1 of .+\n", captured.out)
+        assert local_versions(database) == []
+        assert main(["backup", str(database)]) == 0
+        captured = capfd.readouterr()
+        assert re.fullmatch(r"version 1 of .+\n", captured.out)
+        assert local_versions(database) == [1]
+        assert remote_versions(repository, log=None) == []
+
+    def test_verify_prints_each_finding_on_stdout(self, database, repository, capfd):
+        version = create_backup(database, log=None)
+        push_backup(database, repository, log=None)
+        objects: list[str] = []
+        for entry in version.manifest["files"]:
+            if entry["path"] != "README.md" and entry["sha256"] not in objects:
+                objects.append(entry["sha256"])
+        missing, truncated, corrupted = objects[:3]
+        Path(repository, _object_path(missing)).unlink()
+        short = Path(repository, _object_path(truncated))
+        short.write_bytes(short.read_bytes()[:-1])
+        other = Path(repository) / _object_path(corrupted)
+        data = other.read_bytes()
+        other.write_bytes(bytes([data[0] ^ 0xFF]) + data[1:])
+        readme = database / "README.md"
+        readme.write_bytes(b"X" * readme.stat().st_size)
+        command = ["verify", "--checksum", str(database), "--destination", repository]
+        assert main([*command, "--quiet"]) == 1
+        captured = capfd.readouterr()
+        assert captured.err == ""
+        lines = captured.out.splitlines()
+        assert lines[0].startswith(f"verify version 1 against {repository}: FAILED — ")
+        assert lines[1:] == [
+            f"  missing: {missing[:2]}/{missing}",
+            f"  size mismatch: {truncated[:2]}/{truncated}",
+            f"  checksum mismatch: {corrupted[:2]}/{corrupted}",
+            "  not judgeable, changed locally since the version was recorded: README.md",
+        ]
+        # reported: the summary moves to stderr, the findings stay on stdout
+        assert main(command) == 1
+        captured = capfd.readouterr()
+        assert captured.out.splitlines() == lines[1:]
+        assert captured.err.splitlines()[-1] == lines[0]

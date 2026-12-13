@@ -100,6 +100,7 @@ class BaselAdapter:
     per product, the generic classification and fetch."""
 
     family = "basel"
+    channels: tuple[str, ...] = ()
 
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """The complete upstream surface for a ``{"family": "basel"}``

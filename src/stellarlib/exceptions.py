@@ -91,7 +91,8 @@ class DataIntegrityError(StellarLibError):
 
 class RsyncError(StellarLibError):
     """An rsync run that stellarlib started failed; the message carries the
-    exit status and what rsync said."""
+    exit status and, where the run captured rsync's output, what rsync
+    said (a run with live progress leaves rsync's errors on stderr)."""
 
 
 class SourceUnavailableError(StellarLibError):

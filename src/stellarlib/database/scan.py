@@ -420,7 +420,7 @@ def scan_database(
     log = reporter(log)
     root = Path(database)
     if not root.is_dir():
-        raise NotADirectoryError(root)
+        raise NotADirectoryError(f"{root} is not a database directory")
     if not cache and signature_cache is not None:
         raise ValueError(
             "cache=False judges every file by reading it, with no "

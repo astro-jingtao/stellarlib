@@ -121,6 +121,7 @@ def _expanded(source: str, table: Path) -> ProductDesign:
 class StelibAdapter:
     """The STELIB family's database adapter: the one catalog-tree product."""
     family = "stelib"
+    channels = tuple(CATALOG_BASES)
 
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """The complete upstream surface for a ``{"family": "stelib"}``

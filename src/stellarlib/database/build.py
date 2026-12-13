@@ -973,7 +973,7 @@ def verify_database(
     if workers < 1:
         raise ValueError(f"workers must be >= 1; got {workers}")
     if not root.is_dir():
-        raise NotADirectoryError(root)
+        raise NotADirectoryError(f"{root} is not a database directory")
     if not _merge_designs(root, None):
         raise ValueError(
             "no blueprint declared: verify_database judges parts against "

@@ -97,6 +97,7 @@ def _library_design() -> ProductDesign:
 class MilesAdapter:
     """The MILES family's database adapter: the one official FITS package."""
     family = "miles"
+    channels: tuple[str, ...] = ()
 
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """The complete upstream surface for a ``{"family": "miles"}``

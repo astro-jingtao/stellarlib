@@ -235,6 +235,11 @@ class FamilyAdapter(Protocol):
 
     family: str
 
+    channels: tuple[str, ...]
+    """The fetch channels the family's blueprint entry names through
+    ``source=``; empty where the family publishes through one channel
+    and its entry takes no ``source``."""
+
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """Enumerate the declared products for one blueprint entry (a
         ``{"family": ...}`` declaration) — the family's complete

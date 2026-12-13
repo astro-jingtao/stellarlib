@@ -276,6 +276,7 @@ def _wave_design() -> ProductDesign:
 class BoszAdapter:
     """The BOSZ family's database adapter: the 112 directory mirrors plus the wavelength grids."""
     family = "bosz"
+    channels: tuple[str, ...] = ()
 
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """The complete upstream surface for a ``{"family": "bosz"}``

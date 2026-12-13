@@ -81,6 +81,7 @@ def _tar_design(label: str, tar: Mapping) -> ProductDesign:
 class TlustyAdapter:
     """The TLUSTY family's database adapter: all 20 vispec tars."""
     family = "tlusty"
+    channels: tuple[str, ...] = ()
 
     def designs(self, declaration: Mapping) -> Iterable[ProductDesign]:
         """The complete upstream surface for a ``{"family": "tlusty"}``

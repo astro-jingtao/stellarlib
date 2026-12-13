@@ -308,6 +308,9 @@ class TestExportVerifyRsync:
         assert command.endswith(" host:/dst")
         readme = (result.outdir / "README.md").read_text(encoding="utf-8")
         assert "rsync -ar --progress --files-from=" in readme
+        assert f"tools/database/db_transfer.py rsync {src} --name selection " in readme
+        assert "tools/database/db_transfer.py verify <target-db> --plan " in readme
+        assert "tools/database/db_transfer.py merge <landed-copy> <target-db>" in readme
         assert "stellarlib.merge_database" not in readme
         assert "stellarlib.verify_transfer" not in readme
 

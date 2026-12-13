@@ -758,7 +758,11 @@ def _object_rsync(
     if not dry_run:
         started = time.monotonic()
         # rsync's own --progress output is reporting too
-        subprocess.run(command, check=True, stdout=child_stdout(log))
+        try:
+            subprocess.run(command, check=True, stdout=child_stdout(log))
+        except subprocess.CalledProcessError as exc:
+            # nothing was captured: rsync's stderr is the user's own
+            raise RsyncError(f"rsync failed ({exc.returncode})") from exc
         log(f"push finished in {int(time.monotonic() - started)} s")
         return []
     result = subprocess.run(command, check=False, capture_output=True, text=True)
