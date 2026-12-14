@@ -48,13 +48,8 @@ class TestBoszCatalog:
         cat = catalog("bosz")
         for name, size in cat["verified"]["sample_files_verified"].items():
             metallicity = "m+0.00" if "_m+0.00_" in name else "m-1.00"
-            url = (
-                f"https://archive.stsci.edu/hlsps/bosz/bosz2024/r500/"
-                f"{metallicity}/{name}"
-            )
-            response = requests.head(
-                url, headers=HEADERS, timeout=TIMEOUT, allow_redirects=True
-            )
+            url = f"https://archive.stsci.edu/hlsps/bosz/bosz2024/r500/{metallicity}/{name}"
+            response = requests.head(url, headers=HEADERS, timeout=TIMEOUT, allow_redirects=True)
             assert response.status_code == 200, url
             reported = response.headers.get("Content-Length")
             if reported is not None:
@@ -65,8 +60,7 @@ class TestBoszCatalog:
 
     def test_wavelength_grid_live(self):
         assert _head_ok(
-            "https://archive.stsci.edu/hlsps/bosz/bosz2024/"
-            "wavelength_grids/bosz2024_wave_r500.txt"
+            "https://archive.stsci.edu/hlsps/bosz/bosz2024/wavelength_grids/bosz2024_wave_r500.txt"
         )
 
     def test_rorig_surface_live(self):
@@ -74,17 +68,14 @@ class TestBoszCatalog:
         # complete listing the official bulkdl scripts omit) and one
         # lineid file; plus the official README at its real URL (no
         # "2024" in the filename — the landing page's own link is broken)
-        assert _head_ok(
-            "https://archive.stsci.edu/hlsps/bosz/bosz2024/rorig/m+0.00/"
-        )
+        assert _head_ok("https://archive.stsci.edu/hlsps/bosz/bosz2024/rorig/m+0.00/")
         assert _head_ok(
             "https://archive.stsci.edu/hlsps/bosz/bosz2024/rorig/m+0.00/"
             "bosz2024_mp_t5000_g+5.0_m+0.00_a+0.00_c+0.00_v0_rorig_"
             "lineid.txt.gz"
         )
         assert _head_ok(
-            "https://archive.stsci.edu/hlsps/bosz/bosz2024/"
-            "hlsp_bosz_bosz_sim_all_all_v1_readme.txt"
+            "https://archive.stsci.edu/hlsps/bosz/bosz2024/hlsp_bosz_bosz_sim_all_all_v1_readme.txt"
         )
 
 

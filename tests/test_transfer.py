@@ -63,9 +63,7 @@ def _plant_bogus_entry(db: Path, rel_path: str) -> str:
     key = build_key(rel_path, 1, 1)
     entries = _cache_entries(db)
     entries[key] = "0" * 64
-    (db / "signature_cache.json").write_text(
-        json.dumps(entries), encoding="utf-8"
-    )
+    (db / "signature_cache.json").write_text(json.dumps(entries), encoding="utf-8")
     return key
 
 
@@ -88,7 +86,8 @@ class TestMergeWholeProduct:
         tgt = _db(tmp_path / "tgt")
         report = merge_database(src, tgt)
         assert sorted(report.merged_products) == [
-            "stelib/library/a", "stelib/library/b",
+            "stelib/library/a",
+            "stelib/library/b",
         ]
 
     def test_already_present_is_kept_not_copied(self, tmp_path):
@@ -145,21 +144,15 @@ class TestMergeWholeProduct:
 
 
 class TestScopedCacheInvalidation:
-    def test_no_verify_whole_product_invalidates_only_its_prefix(
-        self, tmp_path
-    ):
+    def test_no_verify_whole_product_invalidates_only_its_prefix(self, tmp_path):
         src = _db(tmp_path / "src")
         _register(src, "a", COR_A)
         _register(src, "b", COR_B)
         tgt = _db(tmp_path / "tgt")
         _register(tgt, "b", COR_B)  # target holds b; its cache learns b
-        before_b = {
-            k for k in _cache_entries(tgt) if "/library/b/" in k
-        }
+        before_b = {k for k in _cache_entries(tgt) if "/library/b/" in k}
         assert before_b
-        bogus_a = _plant_bogus_entry(
-            tgt, "stelib/library/a/HD002857_V3.2.fits"
-        )
+        bogus_a = _plant_bogus_entry(tgt, "stelib/library/a/HD002857_V3.2.fits")
         report = merge_database(src, tgt)
         assert report.merged_products == ["stelib/library/a"]
         assert report.invalidated_cache_entries == 1
@@ -169,34 +162,20 @@ class TestScopedCacheInvalidation:
             k for k in entries if "/library/b/" in k
         } == before_b  # the untouched portion keeps its evidence
 
-    def test_part_completion_invalidates_exactly_the_copied_part(
-        self, tmp_path
-    ):
+    def test_part_completion_invalidates_exactly_the_copied_part(self, tmp_path):
         src = _db(tmp_path / "src")
         _register(src, "a", COR_A)
         tgt = _db(tmp_path / "tgt")
         _register(tgt, "a", COR_A[:2])  # one part short of the source
-        bogus = _plant_bogus_entry(
-            tgt, "stelib/library/a/HD053929lp_V3.2.fits"
-        )
-        kept_before = {
-            k for k in _cache_entries(tgt)
-            if "HD002857" in k or "HD006268" in k
-        }
+        bogus = _plant_bogus_entry(tgt, "stelib/library/a/HD053929lp_V3.2.fits")
+        kept_before = {k for k in _cache_entries(tgt) if "HD002857" in k or "HD006268" in k}
         report = merge_database(src, tgt)
-        assert report.completed_parts == [
-            ("stelib/library/a", "HD053929lp_V3.2.fits")
-        ]
+        assert report.completed_parts == [("stelib/library/a", "HD053929lp_V3.2.fits")]
         assert report.invalidated_cache_entries == 1
         assert bogus not in _cache_entries(tgt)
-        assert {
-            k for k in _cache_entries(tgt)
-            if "HD002857" in k or "HD006268" in k
-        } == kept_before
+        assert {k for k in _cache_entries(tgt) if "HD002857" in k or "HD006268" in k} == kept_before
         # the completed part's evidence arrived with the manifest entry
-        manifest = json.loads(
-            (tgt / "stelib/library/a/MANIFEST.json").read_text(encoding="utf-8")
-        )
+        manifest = json.loads((tgt / "stelib/library/a/MANIFEST.json").read_text(encoding="utf-8"))
         assert "HD053929lp_V3.2.fits" in manifest["parts"]
 
     def test_conflicting_part_records_target_untouched(self, tmp_path):
@@ -209,16 +188,14 @@ class TestScopedCacheInvalidation:
             shutil.copy2(path, tampered / path.name)
         (tampered / "HD002857_V3.2.fits").write_bytes(b"different bytes")
         _register(tgt, "a", [tampered / p.name for p in COR_A])
-        manifest_before = (
-            tgt / "stelib/library/a/MANIFEST.json"
-        ).read_text(encoding="utf-8")
+        manifest_before = (tgt / "stelib/library/a/MANIFEST.json").read_text(encoding="utf-8")
         report = merge_database(src, tgt)
         assert len(report.conflicts) == 1
         assert report.conflicts[0].part == "HD002857_V3.2.fits"
         assert not report.changed
-        assert (
-            tgt / "stelib/library/a/MANIFEST.json"
-        ).read_text(encoding="utf-8") == manifest_before
+        assert (tgt / "stelib/library/a/MANIFEST.json").read_text(
+            encoding="utf-8"
+        ) == manifest_before
 
 
 class TestVerifyingMerge:
@@ -229,21 +206,16 @@ class TestVerifyingMerge:
         report = merge_database(src, tgt, verify=True)
         assert report.merged_products == ["stelib/library/hand"]
         assert report.invalidated_cache_entries == 0
-        seeded = {
-            k for k in _cache_entries(tgt) if "/library/hand/" in k
-        }
+        seeded = {k for k in _cache_entries(tgt) if "/library/hand/" in k}
         assert len(seeded) >= 3  # every hashed part, remembered
 
     def test_verify_aborts_on_sha_mismatch(self, tmp_path, monkeypatch):
 
         src = _db(tmp_path / "src")
         _register(src, "hand", COR_A)
-        monkeypatch.setattr(
-            merge_module, "sha256_file", lambda path, **_kw: "f" * 64
-        )
+        monkeypatch.setattr(merge_module, "sha256_file", lambda path, **_kw: "f" * 64)
         with pytest.raises(ValueError, match="recorded sha256"):
-            merge_database(_db(tmp_path / "src"), _db(tmp_path / "tgt"),
-                           verify=True)
+            merge_database(_db(tmp_path / "src"), _db(tmp_path / "tgt"), verify=True)
         assert not (_db(tmp_path / "tgt") / "stelib").exists()
         assert not (_db(tmp_path / "tgt") / ".staging").exists()
 
@@ -257,15 +229,14 @@ class TestExportVerifyRsync:
         for name in ("transfer.json", "files.rsync", "files.txt", "README.md"):
             assert (outdir / name).is_file()
         assert result.products == 1
-        plan = json.loads(
-            (outdir / "transfer.json").read_text(encoding="utf-8")
-        )
+        plan = json.loads((outdir / "transfer.json").read_text(encoding="utf-8"))
         (entry,) = plan["products"]
         assert entry["product"] == "stelib/library/a"
         assert plan["totals"]["files"] == len(entry["files"])
         assert any(f["sha256"] for f in entry["files"])
         assert (outdir / "files.rsync").read_text().splitlines() == [
-            "stelib/library/a", "export/selection/transfer.json",
+            "stelib/library/a",
+            "export/selection/transfer.json",
         ]
 
     def test_export_name_collision_refused(self, tmp_path):
@@ -286,15 +257,11 @@ class TestExportVerifyRsync:
         corrupted = shutil.copytree(src, tmp_path / "corrupted")
         part = corrupted / "stelib/library/a/HD002857_V3.2.fits"
         part.write_bytes(part.read_bytes()[:-8] + b"deadbeef")
-        bad = verify_transfer(
-            corrupted, corrupted / "export/selection/transfer.json"
-        )
+        bad = verify_transfer(corrupted, corrupted / "export/selection/transfer.json")
         assert not bad.ok
         assert "stelib/library/a/HD002857_V3.2.fits" in bad.sha_mismatches
         part.unlink()
-        gone = verify_transfer(
-            corrupted, corrupted / "export/selection/transfer.json"
-        )
+        gone = verify_transfer(corrupted, corrupted / "export/selection/transfer.json")
         assert "stelib/library/a/HD002857_V3.2.fits" in gone.missing
 
     def test_rsync_command_assembles_the_transport(self, tmp_path):
@@ -380,9 +347,10 @@ class TestExportVerifyRsync:
         # the transfer verbs stay in their concrete modules, reached by
         # deep absolute import
         for module_name, names in (
-            ("stellarlib.database.transfer.export",
-             ("export_database", "verify_transfer",
-              "rsync_command", "run_rsync")),
+            (
+                "stellarlib.database.transfer.export",
+                ("export_database", "verify_transfer", "rsync_command", "run_rsync"),
+            ),
             ("stellarlib.database.transfer.merge", ("merge_database",)),
         ):
             module = importlib.import_module(module_name)

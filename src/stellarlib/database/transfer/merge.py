@@ -45,6 +45,7 @@ __all__ = ["MergeConflict", "MergeReport", "merge_database"]
 @dataclasses.dataclass(frozen=True)
 class MergeConflict:
     """One part the merge refused to overwrite (recorded, not resolved)."""
+
     product: str
     part: str
     source_sha: str | None
@@ -59,9 +60,7 @@ class MergeReport:
     target: Path
     verify: bool = False
     merged_products: list[str] = dataclasses.field(default_factory=list)
-    completed_parts: list[tuple[str, str]] = dataclasses.field(
-        default_factory=list
-    )
+    completed_parts: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     kept_products: list[str] = dataclasses.field(default_factory=list)
     conflicts: list[MergeConflict] = dataclasses.field(default_factory=list)
     source_needs_review: list[str] = dataclasses.field(default_factory=list)
@@ -77,9 +76,7 @@ class MergeReport:
 
     def summary(self) -> str:
         """The merge outcome as one human-readable block."""
-        mode = " (verify)" if self.verify else (
-            " (no verify — migrated cache entries invalidated)"
-        )
+        mode = " (verify)" if self.verify else (" (no verify — migrated cache entries invalidated)")
         lines = [
             (
                 f"merge {self.source} -> {self.target}{mode}: "
@@ -141,11 +138,9 @@ def _ok_parts_of(
     """The source product's parts verified OK — the only parts a merge
     migrates."""
     return [
-        p for p in design.parts
-        if any(
-            v.part == p.name and v.kind == VerdictKind.OK
-            for v in s_report.verdicts
-        )
+        p
+        for p in design.parts
+        if any(v.part == p.name and v.kind == VerdictKind.OK for v in s_report.verdicts)
     ]
 
 
@@ -161,9 +156,7 @@ def _product_conflicts(
     product for this merge (recorded, never resolved)."""
     conflicts = []
     for part in ok_parts:
-        t_verdict = next(
-            (v for v in t_report.verdicts if v.part == part.name), None
-        )
+        t_verdict = next((v for v in t_report.verdicts if v.part == part.name), None)
         if t_verdict is None or t_verdict.kind == VerdictKind.MISSING:
             continue
         s_sha = _part_sha(s_manifest, part.name)
@@ -189,8 +182,7 @@ def _landed_part(
         recorded = _part_sha(s_manifest, part_name)
         if recorded and digest != recorded:
             raise ValueError(
-                f"migrated {rel_path} fails its recorded sha256; "
-                "merge aborted for this product"
+                f"migrated {rel_path} fails its recorded sha256; merge aborted for this product"
             )
         ctx.cache.remember(ctx.target_root / rel_path, digest)
     else:
@@ -219,8 +211,7 @@ def _stage_whole_product(
     if identity != (design.family, s_manifest["release"], design.label):
         ctx.report.identity_mismatches.append(key)
         ctx.log(
-            f"skip {key}: staged manifest identity {identity} does "
-            "not match the source manifest"
+            f"skip {key}: staged manifest identity {identity} does not match the source manifest"
         )
         return
     if ctx.report.verify:
@@ -250,9 +241,7 @@ def _stage_whole_product(
     else:
         # every file the copy brought: cache entries under this
         # product's prefix are unverified claims until re-hashed here
-        ctx.report.invalidated_cache_entries += ctx.cache.forget_prefixes(
-            {f"{key}/"}
-        )
+        ctx.report.invalidated_cache_entries += ctx.cache.forget_prefixes({f"{key}/"})
     ctx.report.merged_products.append(key)
     ctx.log(f"merged {key} (whole directory)")
 
@@ -278,9 +267,7 @@ def _complete_missing_parts(
     t_manifest = read_manifest(t_dir)
     added = []
     for part in ok_parts:
-        t_verdict = next(
-            (v for v in t_report.verdicts if v.part == part.name), None
-        )
+        t_verdict = next((v for v in t_report.verdicts if v.part == part.name), None)
         if t_verdict is not None and t_verdict.kind != VerdictKind.MISSING:
             continue
         if t_verdict is None and (t_dir / part.name).exists():
@@ -295,10 +282,7 @@ def _complete_missing_parts(
             parts[name] = (s_manifest.get("parts") or {}).get(name)
         payload = dict(t_manifest)
         payload["parts"] = parts
-        if (
-            "family_section" not in payload
-            and s_manifest.get("family_section")
-        ):
+        if "family_section" not in payload and s_manifest.get("family_section"):
             payload["family_section"] = s_manifest["family_section"]
         write_manifest(t_dir, payload)
         ctx.log(f"completed {key}: {len(added)} part(s)")
@@ -330,27 +314,19 @@ def _merge_product(
         return
 
     ok_parts = _ok_parts_of(design, s_report)
-    if any(
-        v.kind == VerdictKind.NONCONFORMING for v in s_report.verdicts
-    ) or not ok_parts:
+    if any(v.kind == VerdictKind.NONCONFORMING for v in s_report.verdicts) or not ok_parts:
         report.source_needs_review.append(key)
-        log(
-            f"skip {key}: source needs review ({s_report.incomplete_summary()})"
-        )
+        log(f"skip {key}: source needs review ({s_report.incomplete_summary()})")
         return
 
     t_dir = t_report.directory if t_report is not None else None
-    if t_dir is not None and any(
-        v.kind == VerdictKind.NONCONFORMING for v in t_report.verdicts
-    ):
+    if t_dir is not None and any(v.kind == VerdictKind.NONCONFORMING for v in t_report.verdicts):
         report.target_needs_review.append(key)
         log(f"skip {key}: target needs review, left untouched")
         return
 
     if t_dir is not None:
-        conflicts = _product_conflicts(
-            key, ok_parts, s_manifest, read_manifest(t_dir), t_report
-        )
+        conflicts = _product_conflicts(key, ok_parts, s_manifest, read_manifest(t_dir), t_report)
         if conflicts:
             report.conflicts.extend(conflicts)
             log(f"skip {key}: sha conflict (recorded; target untouched)")
@@ -418,8 +394,7 @@ def merge_database(
         raise NotADirectoryError(f"{source} is not a database directory")
     if not target.is_dir():
         raise NotADirectoryError(
-            f"{target} is not a database directory; create it (or build "
-            "its blueprint) first"
+            f"{target} is not a database directory; create it (or build its blueprint) first"
         )
     if source.resolve() == target.resolve():
         raise ValueError("source and target are the same database")
@@ -430,20 +405,12 @@ def merge_database(
     staging.mkdir(parents=True, exist_ok=True)
 
     # read-only scans: a merge judges, it does not re-verify in place
-    source_report = scan_database(
-        source, cache=SignatureCache(source, writable=False), log=log
-    )
-    target_report = scan_database(
-        target, cache=SignatureCache(target, writable=False), log=log
-    )
+    source_report = scan_database(source, cache=SignatureCache(source, writable=False), log=log)
+    target_report = scan_database(target, cache=SignatureCache(target, writable=False), log=log)
     report = MergeReport(source=source, target=target, verify=verify)
 
-    present = [
-        p for p in source_report.products if p.directory is not None
-    ]
-    selected = set(
-        _apply_select([p.design.directory_name for p in present], select)
-    )
+    present = [p for p in source_report.products if p.directory is not None]
+    selected = set(_apply_select([p.design.directory_name for p in present], select))
     chosen = [p for p in present if p.design.directory_name in selected]
     t_index = {p.design.directory_name: p for p in target_report.products}
 

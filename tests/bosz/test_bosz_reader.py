@@ -27,8 +27,7 @@ DATA = Path(__file__).parent.parent / "data" / "bosz"
 class TestParseFilename:
     def test_parses_all_fields(self):
         params = parse_filename(
-            "bosz2024_mp_t5000_g+4.5_m+0.00_a+0.00_c+0.00_v1_r10000"
-            "_resam.txt.gz"
+            "bosz2024_mp_t5000_g+4.5_m+0.00_a+0.00_c+0.00_v1_r10000_resam.txt.gz"
         )
         assert params == {
             "family": "mp",
@@ -42,10 +41,7 @@ class TestParseFilename:
         }
 
     def test_parses_negative_values(self):
-        params = parse_filename(
-            "bosz2024_ms_t3500_g-0.5_m-0.25_a+0.25_c-0.75_v2_r500"
-            "_resam.txt.gz"
-        )
+        params = parse_filename("bosz2024_ms_t3500_g-0.5_m-0.25_a+0.25_c-0.75_v2_r500_resam.txt.gz")
         assert params["logg"] == -0.5
         assert params["mh"] == -0.25
         assert params["cm"] == -0.75
@@ -62,7 +58,9 @@ class TestParseFilename:
                 parse_filename(bad)
 
     def test_recognize_by_name(self):
-        assert recognize_bosz(DATA / "bosz2024_ms_t3500_g+1.0_m+0.00_a+0.00_c+0.00_v2_r500_resam.txt.gz")
+        assert recognize_bosz(
+            DATA / "bosz2024_ms_t3500_g+1.0_m+0.00_a+0.00_c+0.00_v2_r500_resam.txt.gz"
+        )
         assert not recognize_bosz(DATA / "bosz2024_wave_r500.txt")
         assert recognize_wave_grid(DATA / "bosz2024_wave_r500.txt")
         assert WAVE_FILENAME_RE.match("bosz2024_wave_r10000.txt")

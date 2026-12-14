@@ -40,10 +40,7 @@ WINDOW = [  # (teff, logg, mh) corners of the 2x2x2 fixture grid
 
 
 def _name(teff: int, logg: str, mh: str) -> str:
-    return (
-        f"bosz2024_ms_t{teff}_g{logg}_m{mh}_a+0.00_c+0.00_v2_r500"
-        "_resam.txt.gz"
-    )
+    return f"bosz2024_ms_t{teff}_g{logg}_m{mh}_a+0.00_c+0.00_v2_r500_resam.txt.gz"
 
 
 def _trim_gz_lines(source: Path, target: Path, offset: int, rows: int) -> None:
@@ -71,12 +68,12 @@ def _trim_text_lines(source: Path, target: Path, offset: int, rows: int) -> None
 
 
 def main(argv: list[str]) -> int:
-    staging = Path(argv[1]) if len(argv) > 1 else Path(
-        r"C:\Users\63479\AppData\Local\Temp\stellarlib\bosz-fetch"
+    staging = (
+        Path(argv[1])
+        if len(argv) > 1
+        else Path(r"C:\Users\63479\AppData\Local\Temp\stellarlib\bosz-fetch")
     )
-    rgf_raw = Path(
-        r"D:\Documents\PythonCode\mylib\red_gaint_feedback\data\raw\bosz"
-    )
+    rgf_raw = Path(r"D:\Documents\PythonCode\mylib\red_gaint_feedback\data\raw\bosz")
     if not staging.is_dir():
         print(f"staging dir {staging} not found; pass it as argv[1]", file=sys.stderr)
         return 1

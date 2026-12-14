@@ -146,9 +146,7 @@ class NativeSpectrum:
         )
 
     @staticmethod
-    def _same_optional(
-        ours: np.ndarray | None, theirs: np.ndarray | None
-    ) -> bool:
+    def _same_optional(ours: np.ndarray | None, theirs: np.ndarray | None) -> bool:
         """Both absent, or both present and array-equal."""
         if (ours is None) != (theirs is None):
             return False

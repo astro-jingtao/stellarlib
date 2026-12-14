@@ -48,27 +48,21 @@ BASEL_FILES: dict[str, dict] = {
         "archive": "BaSeL2_2.tar.gz",
         "url": "http://professor.ufabc.edu.br/~pieter.westera/BaSeL2_2.tar.gz",
         "size_bytes": 27295538,
-        "sha256": (
-            "8bbc772dcbad4e62e38dd2b2a7c73543c2c0a3ad61d57766c1cf7d6ed39ce68b"
-        ),
+        "sha256": ("8bbc772dcbad4e62e38dd2b2a7c73543c2c0a3ad61d57766c1cf7d6ed39ce68b"),
         "role": "archive",
     },
     "3.1": {
         "archive": "BaSeL3_1.tar.gz",
         "url": "http://professor.ufabc.edu.br/~pieter.westera/BaSeL3_1.tar.gz",
         "size_bytes": 18053781,
-        "sha256": (
-            "8e5f3fd597ab27143d508f50b15c205246b19d2c684bd77f37a88c3cbf87ea2a"
-        ),
+        "sha256": ("8e5f3fd597ab27143d508f50b15c205246b19d2c684bd77f37a88c3cbf87ea2a"),
         "role": "archive",
     },
     "readme": {
         "archive": BASEL_README,
         "url": f"http://professor.ufabc.edu.br/~pieter.westera/{BASEL_README}",
         "size_bytes": 2377,
-        "sha256": (
-            "e43cd9de4bf21e52f1fdd2e1353b3da1315cf0e9bec24dc5b6a80e5479c576d6"
-        ),
+        "sha256": ("e43cd9de4bf21e52f1fdd2e1353b3da1315cf0e9bec24dc5b6a80e5479c576d6"),
         "role": "provenance_snapshot",
     },
 }
@@ -80,11 +74,7 @@ def _file_design(key: str, info: Mapping) -> ProductDesign:
         collection=key if key != "readme" else "format",
         label="library" if key != "readme" else "readme",
         kind="official_mirror",
-        parts=(
-            PartDesign(
-                name=info["archive"], url=info["url"], role=info["role"]
-            ),
-        ),
+        parts=(PartDesign(name=info["archive"], url=info["url"], role=info["role"]),),
         facts={
             "release": key,
             "archive": info["archive"],
@@ -108,15 +98,11 @@ class BaselAdapter:
         ReadMe. There is no partial form."""
         return [_file_design(key, info) for key, info in BASEL_FILES.items()]
 
-    def expand_design(
-        self, design: ProductDesign, directory: Path
-    ) -> ProductDesign:
+    def expand_design(self, design: ProductDesign, directory: Path) -> ProductDesign:
         """Nothing to expand: one file is one part."""
         return design
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The official design a manifest describes, matched by its
         recorded archive name (a registered product)."""
         section = manifest.get("family_section") or {}
@@ -127,9 +113,7 @@ class BaselAdapter:
             if mirror["archive"] == info["archive"]:
                 design = _file_design(key, info)
                 if manifest.get("label") not in (None, design.label):
-                    design = dataclasses.replace(
-                        design, label=manifest["label"]
-                    )
+                    design = dataclasses.replace(design, label=manifest["label"])
                 return design
         return None
 
@@ -157,9 +141,7 @@ class BaselAdapter:
         """Fetch the one file over HTTP, streamed and hashed (the
         generic fetch)."""
         if part.url is None:
-            raise SourceUnavailableError(
-                f"{part.name}: no fetch URL in the design"
-            )
+            raise SourceUnavailableError(f"{part.name}: no fetch URL in the design")
         return fetch_streamed_part(part, directory, session=session, log=log)
 
 

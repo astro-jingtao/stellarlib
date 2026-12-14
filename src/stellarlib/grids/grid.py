@@ -80,8 +80,7 @@ class SpectrumGrid:
         identities = {s.identity for s in self._sets}
         if len(identities) > 1:
             raise ValueError(
-                "cannot mix library products in one grid: "
-                + "; ".join(i.label for i in identities)
+                "cannot mix library products in one grid: " + "; ".join(i.label for i in identities)
             )
         selectable_orders = {s.selectable for s in self._sets}
         if len(selectable_orders) > 1:
@@ -171,15 +170,11 @@ class SpectrumGrid:
         multilinear interpolation everywhere on it.
         """
         product = itertools.product(*self.axes.values())
-        return tuple(
-            cell for cell in product if cell not in self._node_of_key
-        )
+        return tuple(cell for cell in product if cell not in self._node_of_key)
 
     def has_holes(self) -> bool:
         """Whether any cell of the axis product lacks a published node."""
-        return len(self._node_of_key) != int(
-            np.prod([len(v) for v in self.axes.values()])
-        )
+        return len(self._node_of_key) != int(np.prod([len(v) for v in self.axes.values()]))
 
     def load_cache_size(self) -> int:
         """How many node spectra are currently materialized."""
@@ -198,8 +193,7 @@ class SpectrumGrid:
         sizes = [len(v) for v in values]
         strides = np.concatenate([np.cumprod(sizes[::-1])[::-1][1:], [1]])
         return tuple(
-            values[pos][int(flat_index // strides[pos]) % sizes[pos]]
-            for pos in range(len(values))
+            values[pos][int(flat_index // strides[pos]) % sizes[pos]] for pos in range(len(values))
         )
 
     def load_node(self, key: tuple) -> Spectrum:
@@ -210,8 +204,7 @@ class SpectrumGrid:
             set_, node = self._node_of_key[key]
         except KeyError:
             raise GridPointNotFoundError(
-                f"no spectrum at {dict(zip(self._selectable, key))}; "
-                f"available axes: {self.axes}"
+                f"no spectrum at {dict(zip(self._selectable, key))}; available axes: {self.axes}"
             ) from None
         spectrum = set_.load(node)
         self._cache[key] = spectrum
@@ -221,18 +214,12 @@ class SpectrumGrid:
     def provenance(self) -> Provenance:
         """The merged provenance of every set the grid holds."""
         return Provenance(
-            data_sources=tuple(
-                src for s in self._sets for src in s.provenance.data_sources
-            ),
+            data_sources=tuple(src for s in self._sets for src in s.provenance.data_sources),
             assets=tuple(a for s in self._sets for a in s.provenance.assets),
-            source_chains=tuple(
-                c for s in self._sets for c in s.provenance.source_chains
-            ),
+            source_chains=tuple(c for s in self._sets for c in s.provenance.source_chains),
             scientific_references=self._sets[0].provenance.scientific_references,
             software_references=self._sets[0].provenance.software_references,
-            transformations=tuple(
-                t for s in self._sets for t in s.provenance.transformations
-            ),
+            transformations=tuple(t for s in self._sets for t in s.provenance.transformations),
         )
 
     def describe(self) -> str:
@@ -299,11 +286,7 @@ class SpectrumGrid:
             values = self.axes[name]
             if len(values) == 1:
                 filled[name] = values[0]
-        still_missing = [
-            k
-            for k in self._selectable
-            if k not in filled and len(self.axes[k]) > 1
-        ]
+        still_missing = [k for k in self._selectable if k not in filled and len(self.axes[k]) > 1]
         if still_missing:
             raise GridPointNotFoundError(
                 f"coordinates {still_missing} have several values in this "
@@ -318,9 +301,7 @@ class SpectrumGrid:
                     f"rectangle); the grid's axes list what exists — "
                     "see grid.holes"
                 )
-            raise GridPointNotFoundError(
-                f"no spectrum at {filled}; available axes: {self.axes}"
-            )
+            raise GridPointNotFoundError(f"no spectrum at {filled}; available axes: {self.axes}")
         spectrum = self.load_node(key)
         return spectrum.with_selection_info(
             {"method": "exact", "requested": dict(requested), "returned": filled}
@@ -335,18 +316,13 @@ class SpectrumGrid:
             if len(available) == 0:
                 raise GridPointNotFoundError(f"axis {name!r} has no values")
             i = int(np.argmin(np.abs(available - float(value))))
-            snapped[name] = (
-                available[i].item() if available.dtype.kind == "f" else available[i]
-            )
+            snapped[name] = available[i].item() if available.dtype.kind == "f" else available[i]
             distances[name] = float(abs(available[i] - float(value)))
 
         candidates = [
             key
             for key in self._node_of_key
-            if all(
-                key[self._selectable.index(name)] == value
-                for name, value in snapped.items()
-            )
+            if all(key[self._selectable.index(name)] == value for name, value in snapped.items())
         ]
         if len(candidates) == 1:
             key = candidates[0]
@@ -486,26 +462,20 @@ class SpectrumGrid:
                 "nearest parameterized star)"
             )
         if interp not in ("multilinear", "voronoi"):
-            raise ValueError(
-                f"interp must be 'multilinear' or 'voronoi', got {interp!r}"
-            )
+            raise ValueError(f"interp must be 'multilinear' or 'voronoi', got {interp!r}")
 
         requested = self._validated_coordinates(coordinates)
         axes_names = self._selectable
 
         # exact node hit: no interpolation at all
-        try_key = tuple(
-            requested.get(name, self.axes[name][0]) for name in axes_names
-        )
+        try_key = tuple(requested.get(name, self.axes[name][0]) for name in axes_names)
         if try_key in self._node_of_key:
             record = self._record(
                 method="exact-node",
                 axes=axes_names,
                 requested=(dict(zip(axes_names, try_key)),),
                 node_indices=((-1,),),
-                node_values=(
-                    tuple(dict(zip(axes_names, try_key)) for _ in [try_key]),
-                ),
+                node_values=(tuple(dict(zip(axes_names, try_key)) for _ in [try_key]),),
                 weights=((1.0,),),
                 clamped=(dict.fromkeys(axes_names, False),),
             )
@@ -529,9 +499,7 @@ class SpectrumGrid:
         **coordinates,
     ) -> np.ndarray:
         """Unified flux field at the given coordinates (default F_lambda)."""
-        spectrum = self.spectrum(
-            interp=interp, range_policy=range_policy, **coordinates
-        )
+        spectrum = self.spectrum(interp=interp, range_policy=range_policy, **coordinates)
         return spectrum.unified[field]
 
     # -- raw corner mechanism --------------------------------------------------
@@ -552,9 +520,7 @@ class SpectrumGrid:
             Query values per selectable axis (scalar or 1-D array; all
             broadcast to one length).
         """
-        self._validated_coordinates(
-            dict.fromkeys(queries, 0.0), require_all=False
-        )
+        self._validated_coordinates(dict.fromkeys(queries, 0.0), require_all=False)
         idx, w, clamped = corner_weights(self.axes, **queries)
         per_query = np.atleast_1d(np.asarray(next(iter(queries.values())), dtype=float))
         n = per_query.size
@@ -589,22 +555,18 @@ class SpectrumGrid:
             key = self._coordinates_of_flat(int(flat))
             if key not in self._node_of_key:
                 raise GridHoleError(
-                    f"flat index {flat} names the missing node "
-                    f"{dict(zip(self._selectable, key))}"
+                    f"flat index {flat} names the missing node {dict(zip(self._selectable, key))}"
                 )
             rows.append(self.load_node(key).native.flux)
         return np.asarray(rows)
 
     # -- query internals ---------------------------------------------------------
 
-    def _validated_coordinates(
-        self, coordinates: dict, require_all: bool = True
-    ) -> dict:
+    def _validated_coordinates(self, coordinates: dict, require_all: bool = True) -> dict:
         unknown = set(coordinates) - set(self._selectable)
         if unknown:
             raise ValueError(
-                f"unknown coordinates {sorted(unknown)}; "
-                f"selectable: {list(self._selectable)}"
+                f"unknown coordinates {sorted(unknown)}; selectable: {list(self._selectable)}"
             )
         filled = {}
         for name in self._selectable:
@@ -670,16 +632,10 @@ class SpectrumGrid:
         }
         return answer
 
-    def _multilinear(
-        self, requested: dict, range_policy: str
-    ) -> InterpSpectrum:
+    def _multilinear(self, requested: dict, range_policy: str) -> InterpSpectrum:
         if range_policy not in ("strict", "clamp"):
-            raise ValueError(
-                f"range_policy must be 'strict' or 'clamp', got {range_policy!r}"
-            )
-        axes_arrays = {
-            name: np.asarray(values) for name, values in self.axes.items()
-        }
+            raise ValueError(f"range_policy must be 'strict' or 'clamp', got {range_policy!r}")
+        axes_arrays = {name: np.asarray(values) for name, values in self.axes.items()}
         idx, w, clamped = corner_weights(
             axes_arrays,
             **{name: requested[name] for name in self._selectable},
@@ -688,10 +644,7 @@ class SpectrumGrid:
         if any(any_clamped.values()):
             if range_policy == "strict":
                 bad = {k: v for k, v in requested.items() if any_clamped[k]}
-                ranges = {
-                    k: (axes_arrays[k][0].item(), axes_arrays[k][-1].item())
-                    for k in bad
-                }
+                ranges = {k: (axes_arrays[k][0].item(), axes_arrays[k][-1].item()) for k in bad}
                 raise UnsafeInterpolationError(
                     f"coordinates {bad} fall outside the grid ranges {ranges}; "
                     "extrapolation is not performed — use "
@@ -704,9 +657,7 @@ class SpectrumGrid:
                 stacklevel=3,
             )
 
-        corner_keys = [
-            self._coordinates_of_flat(int(flat)) for flat in idx[0]
-        ]
+        corner_keys = [self._coordinates_of_flat(int(flat)) for flat in idx[0]]
         missing = [k for k in corner_keys if k not in self._node_of_key]
         if missing:
             raise GridHoleError(
@@ -736,31 +687,22 @@ class SpectrumGrid:
             out_continuum = weights @ cont_stack
         elif any(has_continuum):
             raise UnsafeInterpolationError(
-                "corner spectra disagree on continuum presence; refusing "
-                "to interpolate"
+                "corner spectra disagree on continuum presence; refusing to interpolate"
             )
         else:
             out_continuum = None
 
         merged = Provenance(
             data_sources=tuple(
-                dict.fromkeys(
-                    src for c in corners for src in c.provenance.data_sources
-                )
+                dict.fromkeys(src for c in corners for src in c.provenance.data_sources)
             ),
-            assets=tuple(
-                dict.fromkeys(
-                    a for c in corners for a in c.provenance.assets
-                )
-            ),
+            assets=tuple(dict.fromkeys(a for c in corners for a in c.provenance.assets)),
             source_chains=first.provenance.source_chains,
             scientific_references=first.provenance.scientific_references,
             software_references=first.provenance.software_references,
             transformations=first.provenance.transformations,
         )
-        node_descriptions = ", ".join(
-            str(dict(zip(self._selectable, k))) for k in corner_keys
-        )
+        node_descriptions = ", ".join(str(dict(zip(self._selectable, k))) for k in corner_keys)
         transformation = (
             f"multilinear node interpolation at {dict(requested)} over "
             f"bracket-cell corners [{node_descriptions}]"
@@ -859,16 +801,12 @@ def open_grid(
         else [p]
     )
     claiming = [
-        name
-        for name, backend in BACKENDS.items()
-        if any(backend.recognize(q) for q in paths)
+        name for name, backend in BACKENDS.items() if any(backend.recognize(q) for q in paths)
     ]
     if len(claiming) == 0:
         raise UnrecognizedFormatError(f"no backend recognizes {path}")
     if len(claiming) > 1:
-        raise AmbiguousFormatError(
-            f"backends {claiming} all claim {path}; pass model= explicitly"
-        )
+        raise AmbiguousFormatError(f"backends {claiming} all claim {path}; pass model= explicitly")
     return (
         SpectrumGrid.from_directory(claiming[0], p, **reader_options)
         if p.is_dir()

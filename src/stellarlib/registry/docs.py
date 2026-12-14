@@ -46,9 +46,7 @@ def _value_source(entry: dict) -> str:
     if "relation" in entry:
         params = entry.get("relation_parameters", {})
         plist = ", ".join(f"{k}={v}" for k, v in params.items())
-        parts.append(
-            f"relation `{entry['relation']}`" + (f" ({plist})" if plist else "")
-        )
+        parts.append(f"relation `{entry['relation']}`" + (f" ({plist})" if plist else ""))
     if "when" in entry:
         parts.append(f"only when {entry['when']}")
     return "; ".join(parts) if parts else "—"
@@ -67,10 +65,7 @@ def _render_product(
 ) -> None:
     """One product's section: notes, the field-mapping table, the
     physical-parameter table."""
-    add(
-        f"### {_PRODUCT_TITLES.get(product_key, product_key)} "
-        f"(`{product_key}`)"
-    )
+    add(f"### {_PRODUCT_TITLES.get(product_key, product_key)} (`{product_key}`)")
     add("")
     for note in product.get("notes", []):
         add(f"- {note}")
@@ -98,10 +93,7 @@ def _render_product(
     for entry in product["parameters"]:
         role = _ROLE_LABELS.get(entry.get("role", ""), entry.get("role", "—"))
         notes = entry.get("description") or entry.get("status") or ""
-        add(
-            f"| `{entry['name']}` | {role} "
-            f"| {_escape(_value_source(entry))} | {_escape(notes)} |"
-        )
+        add(f"| `{entry['name']}` | {role} | {_escape(_value_source(entry))} | {_escape(notes)} |")
     add("")
 
 

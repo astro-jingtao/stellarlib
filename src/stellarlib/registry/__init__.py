@@ -88,8 +88,7 @@ def _registry() -> dict:
         reg["backends"][declared] = backend
     if not reg["backends"]:
         raise ValueError(
-            f"no library family data files (unified_parameters.json) found "
-            f"under {_MODELS_DIR}"
+            f"no library family data files (unified_parameters.json) found under {_MODELS_DIR}"
         )
     _validate(reg)
     return reg
@@ -119,11 +118,11 @@ def _validate(reg: dict) -> None:
                     and mapping.get("transformation") not in TRANSFORMATIONS
                 ):
                     raise ValueError(
-                            f"backend {name!r} product {product_key!r} field "
-                            f"{mapping['unified']!r} uses transformation "
-                            f"{mapping.get('transformation')!r}, which the "
-                            "unified view does not implement"
-                        )
+                        f"backend {name!r} product {product_key!r} field "
+                        f"{mapping['unified']!r} uses transformation "
+                        f"{mapping.get('transformation')!r}, which the "
+                        "unified view does not implement"
+                    )
                 if origin in (
                     FieldOrigin.NATIVE,
                     FieldOrigin.TRANSFORMED_NATIVE,
@@ -151,9 +150,7 @@ def _backend(name: str) -> dict:
         return _registry()["backends"][name.lower()]
     except KeyError:
         known = sorted(_registry()["backends"])
-        raise ValueError(
-            f"no backend {name!r} in the unified registry; known: {known}"
-        ) from None
+        raise ValueError(f"no backend {name!r} in the unified registry; known: {known}") from None
 
 
 def _product(backend: str, product: str) -> dict:
@@ -164,8 +161,7 @@ def _product(backend: str, product: str) -> dict:
         return products[key]
     except KeyError:
         raise ValueError(
-            f"backend {backend!r} has no product {product!r}; "
-            f"known: {sorted(products)}"
+            f"backend {backend!r} has no product {product!r}; known: {sorted(products)}"
         ) from None
 
 
@@ -292,8 +288,7 @@ def _entry_value(
         key = chosen[from_key]
         if key not in dynamic:
             raise KeyError(
-                f"parameter {name!r} wants {from_key} {key!r}, which the "
-                "reader did not supply"
+                f"parameter {name!r} wants {from_key} {key!r}, which the reader did not supply"
             )
         value = dynamic[key]
     elif singular in chosen:

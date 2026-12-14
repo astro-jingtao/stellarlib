@@ -38,8 +38,7 @@ def _fixture_files(*names):
 
 class TestSetConstruction:
     def test_two_files_one_set(self):
-        s = read_basel(_fixture_files("wlbc99_p00.cor", "wlbc99_m20.cor"),
-                       variant="WLBC99")
+        s = read_basel(_fixture_files("wlbc99_p00.cor", "wlbc99_m20.cor"), variant="WLBC99")
         assert len(s) == 8
         assert s.identity.family == "basel"
         assert s.identity.release == "3.1"
@@ -63,8 +62,7 @@ class TestSetConstruction:
 
     def test_mixed_releases_refused(self):
         with pytest.raises(MetadataConflictError, match="one BaSeL version"):
-            read_basel(_fixture_files("wlbc99_p00.cor", "lbc96_p00.cor"),
-                       variant="WLBC99")
+            read_basel(_fixture_files("wlbc99_p00.cor", "lbc96_p00.cor"), variant="WLBC99")
 
     def test_22_rejects_variant(self):
         with pytest.raises(ValueError, match="no calibration variants"):
@@ -77,7 +75,7 @@ class TestSetConstruction:
     def test_duplicate_coordinates_within_file_refused(self, tmp_path):
         text = (DATA / "wlbc99_p00.cor").read_text(encoding="utf-8")
         lines = text.splitlines()
-        doubled = lines[: HEADER_AND_FIRST_BLOCK_END] + lines[HEADER_LINES:]
+        doubled = lines[:HEADER_AND_FIRST_BLOCK_END] + lines[HEADER_LINES:]
         path = tmp_path / "wlbc99_p00.cor"
         path.write_text("\n".join(doubled) + "\n", encoding="utf-8")
         with pytest.raises(DataIntegrityError, match="both sit at"):
@@ -97,8 +95,7 @@ class TestTarStreaming:
             s = read_basel(tar, variant=variant)
             assert len(s) == 8
             assert s.identity.physics_configuration == f"calibration {variant}"
-            assert all(n.facts["member"].startswith(f"BaSeL3.1/{variant}/")
-                       for n in s)
+            assert all(n.facts["member"].startswith(f"BaSeL3.1/{variant}/") for n in s)
 
     def test_22_tar_streams(self):
         s = read_basel(DATA / "basel2_2_fixture.tar.gz")
@@ -159,12 +156,11 @@ class TestUnifiedMapping:
         c_nm = 2.99792458e17
         expected = native.flux[0] * c_nm / native.wavelength[0] ** 2 / 10.0
         assert unified["eddington_flux"][0] == pytest.approx(expected, rel=1e-12)
-        assert unified["surface_flux"][0] == pytest.approx(
-            4.0 * np.pi * expected, rel=1e-12
+        assert unified["surface_flux"][0] == pytest.approx(4.0 * np.pi * expected, rel=1e-12)
+        assert (
+            "continuum" not in unified.field_names
+            or spectrum.field_info("continuum").origin.value == "missing"
         )
-        assert "continuum" not in unified.field_names or spectrum.field_info(
-            "continuum"
-        ).origin.value == "missing"
         with pytest.raises(KeyError):
             unified["continuum"]
 
@@ -220,13 +216,18 @@ class TestGridQueries:
     def test_multilinear_across_all_three_axes(self):
         grid = self._grid()
         spec = grid.spectrum(
-            teff=4200.0, log_surface_gravity=0.7, m_h=-0.6,
+            teff=4200.0,
+            log_surface_gravity=0.7,
+            m_h=-0.6,
         )
         assert grid.last_record.method == "multilinear"
         assert len(grid.last_record.node_values[0]) == 8
-        corners = [grid.load_node(k) for k in
-                   [tuple(v[ax] for ax in grid.selectable)
-                    for v in grid.last_record.node_values[0]]]
+        corners = [
+            grid.load_node(k)
+            for k in [
+                tuple(v[ax] for ax in grid.selectable) for v in grid.last_record.node_values[0]
+            ]
+        ]
         weights = np.asarray(grid.last_record.weights[0])
         stack = np.asarray([c.native.flux for c in corners])
         assert np.allclose(spec.native.flux, weights @ stack, rtol=1e-12)
@@ -240,7 +241,7 @@ class TestGridQueries:
         lines = text.splitlines()
         holed = tmp_path / "wlbc99_m20.cor"
         holed.write_text(
-            "\n".join(lines[: HEADER_LINES] + lines[HEADER_LINES + 176 :]) + "\n",
+            "\n".join(lines[:HEADER_LINES] + lines[HEADER_LINES + 176 :]) + "\n",
             encoding="utf-8",
         )
         grid = BaselSpectra.construct(
@@ -251,7 +252,9 @@ class TestGridQueries:
             grid.spectrum(teff=4200.0, log_surface_gravity=0.7, m_h=-1.0)
         with pytest.warns(VoronoiInterpolationWarning):
             spec = grid.spectrum(
-                teff=4200.0, log_surface_gravity=0.7, m_h=-1.0,
+                teff=4200.0,
+                log_surface_gravity=0.7,
+                m_h=-1.0,
                 interp="voronoi",
             )
         assert spec.selection_info["method"] == "voronoi"
@@ -264,9 +267,7 @@ class TestGridQueries:
 
     def test_corner_machinery(self):
         grid = self._grid()
-        idx, w, _clamped = grid.corner_weights(
-            teff=[4200.0], log_surface_gravity=[0.7], m_h=[-0.6]
-        )
+        idx, w, _clamped = grid.corner_weights(teff=[4200.0], log_surface_gravity=[0.7], m_h=[-0.6])
         assert idx.shape == (1, 8)
         assert np.isclose(w.sum(axis=1)[0], 1.0)
         rows = grid.corner_spectrum(idx[0])

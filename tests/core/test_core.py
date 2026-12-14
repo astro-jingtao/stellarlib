@@ -51,9 +51,7 @@ class TestParameterSpec:
         assert again == spec
 
     def test_values_coerced_to_tuple(self):
-        spec = ParameterSpec(
-            name="m_h", role=ParameterRole.AXIS, values=[-1.0, 0.0, 0.5]
-        )
+        spec = ParameterSpec(name="m_h", role=ParameterRole.AXIS, values=[-1.0, 0.0, 0.5])
         assert isinstance(spec.values, tuple)
 
     def test_role_type_checked(self):
@@ -107,13 +105,9 @@ class TestModelIdentity:
         assert identity.label == "bosz/2024/r10000"
 
     def test_label_without_physics_configuration(self):
-        identity = ModelIdentity(
-            family="tlusty", release="OSTAR2002", product="optical_spectra"
-        )
+        identity = ModelIdentity(family="tlusty", release="OSTAR2002", product="optical_spectra")
         assert identity.label == "tlusty/OSTAR2002"
 
     def test_roundtrip(self):
-        identity = ModelIdentity(
-            family="bosz", release="2024", product="resampled_spectra"
-        )
+        identity = ModelIdentity(family="bosz", release="2024", product="resampled_spectra")
         assert ModelIdentity.from_dict(identity.to_dict()) == identity

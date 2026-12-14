@@ -87,17 +87,11 @@ def _collect_files(
     sources: str | os.PathLike | Iterable[str | os.PathLike],
 ) -> list[Path]:
     files: list[Path] = []
-    for source in (
-        [sources] if isinstance(sources, (str, os.PathLike)) else sources
-    ):
+    for source in [sources] if isinstance(sources, (str, os.PathLike)) else sources:
         path = Path(source)
         if path.is_dir():
             files.extend(
-                sorted(
-                    q
-                    for q in path.rglob("*")
-                    if q.is_file() and not q.name.startswith(".")
-                )
+                sorted(q for q in path.rglob("*") if q.is_file() and not q.name.startswith("."))
             )
         else:
             files.append(path)
@@ -115,15 +109,9 @@ def _locate_table(
     or next to a lone tarball. Refused when absent — the table is part
     of the product; without it the set cannot state its stars'
     coordinates."""
-    table = (
-        Path(params_path)
-        if params_path is not None
-        else params_table_among(files)
-    )
+    table = Path(params_path) if params_path is not None else params_table_among(files)
     if table is None and tars:
-        table = params_table_among(
-            sorted(p for p in tars[0].parent.iterdir() if p.is_file())
-        )
+        table = params_table_among(sorted(p for p in tars[0].parent.iterdir() if p.is_file()))
     if table is None:
         raise ValueError(
             "no MILES parameter table (paramsMILES*.txt) among the "
@@ -160,8 +148,7 @@ def _resolve_members(
         s = int(MILES_FITS_RE.match(f.name).group(1))
         if s in members:
             raise MetadataConflictError(
-                f"the sources state s{s:04d} twice "
-                f"({members[s]}, {f.name})"
+                f"the sources state s{s:04d} twice ({members[s]}, {f.name})"
             )
         members[s] = f
     return members, None
@@ -194,9 +181,7 @@ def read_miles(
     (``params_path=``; discovered among the sources — or next to a
     lone tarball — when omitted; a set without the table is refused)."""
     files = _collect_files(sources)
-    tars = [
-        f for f in files if f.name.endswith((".tar", ".tar.gz", ".tgz"))
-    ]
+    tars = [f for f in files if f.name.endswith((".tar", ".tar.gz", ".tgz"))]
     if len(tars) > 1:
         raise ValueError(
             "one set holds one library tarball; found "
@@ -224,9 +209,7 @@ def read_miles(
         "library",
         {
             "teff": tuple(row["teff"] for _, row in parameterized),
-            "logg": tuple(
-                row["log_surface_gravity"] for _, row in parameterized
-            ),
+            "logg": tuple(row["log_surface_gravity"] for _, row in parameterized),
             "m_h": tuple(row["m_h"] for _, row in parameterized),
         },
     )
@@ -242,19 +225,25 @@ def read_miles(
             },
             path=tar_path if tar_path is not None else members[s],
             facts=(
-                {"s_number": s, "star_name": row["name"],
-                 "spectral_type": row["spectral_type"],
-                 "cat_number": row["cat_number"],
-                 "parameter_refs": row["refs"],
-                 "libraries": row["libraries"],
-                 "member": members[s]}
+                {
+                    "s_number": s,
+                    "star_name": row["name"],
+                    "spectral_type": row["spectral_type"],
+                    "cat_number": row["cat_number"],
+                    "parameter_refs": row["refs"],
+                    "libraries": row["libraries"],
+                    "member": members[s],
+                }
                 if tar_path is not None
-                else {"s_number": s, "star_name": row["name"],
-                      "spectral_type": row["spectral_type"],
-                      "cat_number": row["cat_number"],
-                      "parameter_refs": row["refs"],
-                      "libraries": row["libraries"],
-                      "file": members[s].name}
+                else {
+                    "s_number": s,
+                    "star_name": row["name"],
+                    "spectral_type": row["spectral_type"],
+                    "cat_number": row["cat_number"],
+                    "parameter_refs": row["refs"],
+                    "libraries": row["libraries"],
+                    "file": members[s].name,
+                }
             ),
         )
         for s, row in parameterized
@@ -336,8 +325,7 @@ def _provenance(tar: Path | None, table: Path, members: dict) -> Provenance:
                     source_class=SourceClass.OFFICIAL_ORIGIN,
                     url=f"{_PER_FILE_URL}/{Path(path).name}",
                     status=SourceStatus.NOT_CHECKED,
-                    note="single-star FITS as also published per-file "
-                    "beside the official tarball",
+                    note="single-star FITS as also published per-file beside the official tarball",
                 ),
             )
             for _, path in sorted(members.items())
@@ -350,8 +338,7 @@ def _provenance(tar: Path | None, table: Path, members: dict) -> Provenance:
                 source_class=SourceClass.OFFICIAL_ARCHIVE,
                 url=PARAMS_URL if table.name == PARAMS_NAME else None,
                 status=SourceStatus.NOT_CHECKED,
-                note="the official parameter table, joined to the spectra "
-                "by s-number",
+                note="the official parameter table, joined to the spectra by s-number",
             ),
         )
     )

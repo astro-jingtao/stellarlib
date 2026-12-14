@@ -65,9 +65,7 @@ class Database:
         """Every product directory under the root."""
         return self._products
 
-    def products_for(
-        self, family: str, release: str | None = None
-    ) -> tuple[ProductRecord, ...]:
+    def products_for(self, family: str, release: str | None = None) -> tuple[ProductRecord, ...]:
         """The family's products, optionally one release.
 
         Parameters
@@ -121,10 +119,7 @@ class Database:
         """
         family, release = parse_model_spec(model)
         if release is None:
-            raise ValueError(
-                f"model must be version-qualified, e.g. 'bosz/2024'; "
-                f"got {model!r}"
-            )
+            raise ValueError(f"model must be version-qualified, e.g. 'bosz/2024'; got {model!r}")
         candidates = self.products_for(family, release)
         if not candidates:
             raise ValueError(
@@ -132,10 +127,7 @@ class Database:
                 f"present: {[repr(p) for p in self._products]}"
             )
         if collection is not None:
-            candidates = tuple(
-                p for p in candidates
-                if p.directory.parent.name == collection
-            )
+            candidates = tuple(p for p in candidates if p.directory.parent.name == collection)
             if not candidates:
                 raise ValueError(
                     f"no product under collection {collection!r} for "
@@ -216,8 +208,7 @@ class Database:
         for p in self._products:
             n_parts = len(p.manifest.get("parts", {}))
             lines.append(
-                f"  {p.family}/{p.release}/{p.label} "
-                f"({n_parts} parts, {p.manifest.get('kind')})"
+                f"  {p.family}/{p.release}/{p.label} ({n_parts} parts, {p.manifest.get('kind')})"
             )
         return "\n".join(lines)
 

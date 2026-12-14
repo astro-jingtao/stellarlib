@@ -69,10 +69,7 @@ def tlusty_identity(release: str, composition: str) -> ModelIdentity:
         release=release,
         product=product,
         physics_configuration=f"composition {composition}",
-        description=(
-            f"TLUSTY {release} optical spectra (kind 7, SYNSPEC visible "
-            "range)"
-        ),
+        description=(f"TLUSTY {release} optical spectra (kind 7, SYNSPEC visible range)"),
     )
 
 
@@ -80,15 +77,12 @@ def _infer_release(teffs: tuple[int, ...], release: str | None) -> str:
     if release is not None:
         release = release.upper()
         if release not in ("OSTAR2002", "BSTAR2006"):
-            raise ValueError(
-                f"release must be 'OSTAR2002' or 'BSTAR2006', got {release!r}"
-            )
+            raise ValueError(f"release must be 'OSTAR2002' or 'BSTAR2006', got {release!r}")
         low, high = _OSTAR_SPAN if release == "OSTAR2002" else _BSTAR_SPAN
         bad = [t for t in teffs if not low <= t <= high]
         if bad:
             raise AmbiguousConventionError(
-                f"release {release} spans Teff {low}-{high} K, but the "
-                f"sources include {bad}"
+                f"release {release} spans Teff {low}-{high} K, but the sources include {bad}"
             )
         return release
     if any(t < _OSTAR_SPAN[0] for t in teffs):
@@ -107,20 +101,14 @@ def _collect_files(
     if isinstance(sources, (str, os.PathLike)):
         p = Path(sources)
         if p.is_dir():
-            return sorted(
-                q for q in p.rglob("*") if q.is_file() and not q.name.startswith(".")
-            )
+            return sorted(q for q in p.rglob("*") if q.is_file() and not q.name.startswith("."))
         return [p]
     files: list[Path] = []
     for s in sources:
         p = Path(s)
         if p.is_dir():
             files.extend(
-                sorted(
-                    q
-                    for q in p.rglob("*")
-                    if q.is_file() and not q.name.startswith(".")
-                )
+                sorted(q for q in p.rglob("*") if q.is_file() and not q.name.startswith("."))
             )
         else:
             files.append(p)
@@ -142,8 +130,7 @@ def read_tlusty(
         # one set holds one tar; unrecognized files in the directory
         # (a MANIFEST, dotfiles) ride along and are ignored
         strays = [
-            f for f in files
-            if f not in tars and (recognize_tlusty(f) or f.name.endswith(".tar"))
+            f for f in files if f not in tars and (recognize_tlusty(f) or f.name.endswith(".tar"))
         ]
         if len(tars) > 1 or strays:
             raise ValueError(
@@ -154,9 +141,7 @@ def read_tlusty(
         return _read_tar(tars[0], release)
     candidates = [f for f in files if recognize_tlusty(f)]
     if not candidates:
-        raise UnrecognizedFormatError(
-            f"no TLUSTY vis files found among {files[0].parent}"
-        )
+        raise UnrecognizedFormatError(f"no TLUSTY vis files found among {files[0].parent}")
 
     # kind-17 continuum files ride along in every archive — one model's
     # two data; they are recorded (each node names its sibling), never
@@ -171,18 +156,20 @@ def read_tlusty(
             f"only kind-17 continuum files found among {files[0].parent}; "
             "a spectrum product needs the kind-7 detailed spectra"
         )
-    siblings = {
-        _model_key(facts): f for f, facts in kind17
-    }
+    siblings = {_model_key(facts): f for f, facts in kind17}
 
     composition, vmicro, teffs, loggs, release_name = _set_facts(kind7, release)
     product_key = "ostar2002" if release_name == "OSTAR2002" else "bstar2006"
-    parameters = resolve_parameters("tlusty", product_key, {
-        "teff": tuple(float(t) for t in teffs),
-        "logg": loggs,
-        "composition": composition,
-        "vmicro": vmicro,
-    })
+    parameters = resolve_parameters(
+        "tlusty",
+        product_key,
+        {
+            "teff": tuple(float(t) for t in teffs),
+            "logg": loggs,
+            "composition": composition,
+            "vmicro": vmicro,
+        },
+    )
     field_specs = field_spec_dict("tlusty", product_key)
     identity = tlusty_identity(release_name, composition)
 
@@ -214,11 +201,9 @@ def read_tlusty(
             },
             path=f,
             facts={
-                **{key: facts[key]
-                   for key in ("composition", "teff", "logg", "vmicro", "kind")},
+                **{key: facts[key] for key in ("composition", "teff", "logg", "vmicro", "kind")},
                 "continuum_member": (
-                    siblings[_model_key(facts)].name
-                    if _model_key(facts) in siblings else None
+                    siblings[_model_key(facts)].name if _model_key(facts) in siblings else None
                 ),
             },
         )
@@ -253,8 +238,10 @@ def read_tlusty(
 
 def _model_key(facts: dict) -> tuple:
     return (
-        facts["composition"], int(facts["teff"]),
-        float(facts["logg"]), float(facts["vmicro"]),
+        facts["composition"],
+        int(facts["teff"]),
+        float(facts["logg"]),
+        float(facts["vmicro"]),
     )
 
 
@@ -263,8 +250,7 @@ def _set_facts(kind7: list, release: str | None) -> tuple:
         values = sorted({facts[key] for _, facts in kind7})
         if len(values) != 1:
             raise MetadataConflictError(
-                f"one set holds one {label}; found {values} — split the "
-                "sources per product"
+                f"one set holds one {label}; found {values} — split the sources per product"
             )
         return values[0]
 
@@ -294,16 +280,18 @@ def _read_tar(tar_path: Path, release: str | None) -> SpectrumSet:
     siblings = {_model_key(parse_filename(n)): n for n in kind17}
 
     parsed7 = [(n, parse_filename(n)) for n in sorted(kind7)]
-    composition, vmicro, teffs, loggs, release_name = _set_facts(
-        parsed7, release
-    )
+    composition, vmicro, teffs, loggs, release_name = _set_facts(parsed7, release)
     product_key = "ostar2002" if release_name == "OSTAR2002" else "bstar2006"
-    parameters = resolve_parameters("tlusty", product_key, {
-        "teff": tuple(float(t) for t in teffs),
-        "logg": loggs,
-        "composition": composition,
-        "vmicro": vmicro,
-    })
+    parameters = resolve_parameters(
+        "tlusty",
+        product_key,
+        {
+            "teff": tuple(float(t) for t in teffs),
+            "logg": loggs,
+            "composition": composition,
+            "vmicro": vmicro,
+        },
+    )
     field_specs = field_spec_dict("tlusty", product_key)
     identity = tlusty_identity(release_name, composition)
 
@@ -334,8 +322,7 @@ def _read_tar(tar_path: Path, release: str | None) -> SpectrumSet:
             },
             path=tar_path,
             facts={
-                **{key: facts[key]
-                   for key in ("composition", "teff", "logg", "vmicro", "kind")},
+                **{key: facts[key] for key in ("composition", "teff", "logg", "vmicro", "kind")},
                 "member": name,
                 "continuum_member": siblings.get(_model_key(facts)),
             },

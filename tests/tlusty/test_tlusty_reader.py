@@ -60,9 +60,7 @@ class TestReadVis:
         native = read_vis(DATA / "G30000g300v10.vis.7")  # no .gz
         np.testing.assert_allclose(native.wavelength, WAVE)
         # the separable fixture law at (30000, 3.0)
-        np.testing.assert_allclose(
-            native.flux, 3.0 * 3.0 * WAVE / 1000.0
-        )
+        np.testing.assert_allclose(native.flux, 3.0 * 3.0 * WAVE / 1000.0)
         assert native.continuum is None
         assert native.metadata["teff"] == 30000
 

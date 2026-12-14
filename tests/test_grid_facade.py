@@ -101,9 +101,7 @@ def _grid(nodes):
 
 
 def _full_nodes():
-    return [
-        _make_node(t, g, m) for t in TEFFS for g in LOGGS for m in MHS
-    ]
+    return [_make_node(t, g, m) for t in TEFFS for g in LOGGS for m in MHS]
 
 
 class TestGridIntrospection:
@@ -121,7 +119,11 @@ class TestGridIntrospection:
 
     def test_holes_are_reported_not_filled(self):
         nodes = _full_nodes()
-        holed = [n for n in nodes if n.coordinates["teff"] != 3750.0 or n.coordinates["log_surface_gravity"] != 1.5]
+        holed = [
+            n
+            for n in nodes
+            if n.coordinates["teff"] != 3750.0 or n.coordinates["log_surface_gravity"] != 1.5
+        ]
         grid = _grid(holed)
         assert grid.holes == ((3750.0, 1.5, -0.5), (3750.0, 1.5, 0.0))
         assert grid.has_holes()
@@ -158,7 +160,11 @@ class TestSelection:
             grid.get_spectrum(teff=3600.0, log_surface_gravity=1.5, m_h=0.0)
 
     def test_hole_raises_grid_hole_error(self):
-        nodes = [n for n in _full_nodes() if n.coordinates != {"teff": 3750.0, "log_surface_gravity": 1.5, "m_h": 0.0}]
+        nodes = [
+            n
+            for n in _full_nodes()
+            if n.coordinates != {"teff": 3750.0, "log_surface_gravity": 1.5, "m_h": 0.0}
+        ]
         grid = _grid(nodes)
         with pytest.raises(GridHoleError, match="hole"):
             grid.get_spectrum(teff=3750.0, log_surface_gravity=1.5, m_h=0.0)
@@ -186,9 +192,7 @@ class TestFacadePointQueries:
         grid = _grid(_full_nodes())
         spectrum = grid.spectrum(teff=4000.0, log_surface_gravity=2.0, m_h=-0.5)
         assert grid.last_record.method == "exact-node"
-        np.testing.assert_allclose(
-            spectrum.native.flux[0], _flux_law(4000.0, 2.0, -0.5)
-        )
+        np.testing.assert_allclose(spectrum.native.flux[0], _flux_law(4000.0, 2.0, -0.5))
 
     def test_multilinear_reproduces_linear_law(self):
         grid = _grid(_full_nodes())
@@ -197,12 +201,8 @@ class TestFacadePointQueries:
             (3900.0, 1.75, 0.0),
             (3510.0, 1.95, -0.5),
         ]:
-            spectrum = grid.spectrum(
-                teff=teff, log_surface_gravity=logg, m_h=mh
-            )
-            np.testing.assert_allclose(
-                spectrum.native.flux[0], _flux_law(teff, logg, mh)
-            )
+            spectrum = grid.spectrum(teff=teff, log_surface_gravity=logg, m_h=mh)
+            np.testing.assert_allclose(spectrum.native.flux[0], _flux_law(teff, logg, mh))
         assert grid.last_record.method == "multilinear"
         assert len(grid.last_record.weights[0]) == 8
         assert sum(grid.last_record.weights[0]) == pytest.approx(1.0)
@@ -222,9 +222,7 @@ class TestFacadePointQueries:
                 range_policy="clamp",
             )
         # clamps to the teff=3500 edge: flux of the edge plane at (1.5, 0)
-        np.testing.assert_allclose(
-            spectrum.native.flux[0], _flux_law(3500.0, 1.5, 0.0)
-        )
+        np.testing.assert_allclose(spectrum.native.flux[0], _flux_law(3500.0, 1.5, 0.0))
         assert grid.last_record.clamped[0]["teff"] is True
 
     def test_holed_cell_refuses_multilinear(self):
@@ -264,7 +262,10 @@ class TestFacadePointQueries:
         # node is one step away in log g
         returned = grid.last_record.node_values[0][0]
         assert returned["log_surface_gravity"] in (1.0, 2.0)
-        np.testing.assert_allclose(spectrum.native.flux[0], _flux_law(returned["teff"], returned["log_surface_gravity"], returned["m_h"]))
+        np.testing.assert_allclose(
+            spectrum.native.flux[0],
+            _flux_law(returned["teff"], returned["log_surface_gravity"], returned["m_h"]),
+        )
 
     def test_interpolated_spectrum_is_marked_derived(self):
         grid = _grid(_full_nodes())
@@ -322,9 +323,7 @@ class TestNodeQueries:
         grid = _grid(_full_nodes())
         spec = grid.node(teff=3750.0, log_surface_gravity=1.5, m_h=0.0)
         assert isinstance(spec, NodeSpectrum)
-        np.testing.assert_allclose(
-            spec.native.flux[0], _flux_law(3750.0, 1.5, 0.0)
-        )
+        np.testing.assert_allclose(spec.native.flux[0], _flux_law(3750.0, 1.5, 0.0))
 
     def test_node_leaves_no_record(self):
         grid = _grid(_full_nodes())
@@ -362,9 +361,7 @@ class TestNodeQueries:
         entries = grid.nodes
         assert len(entries) == 18
         assert all(isinstance(n, GridNode) for n in entries)
-        keys = {
-            n.key(("teff", "log_surface_gravity", "m_h")) for n in entries
-        }
+        keys = {n.key(("teff", "log_surface_gravity", "m_h")) for n in entries}
         assert (3750.0, 1.5, 0.0) in keys
         assert len(keys) == 18
 
@@ -378,9 +375,7 @@ class TestSpectrumClassSplit:
         assert isinstance(spec, InterpSpectrum)
         assert spec.record.method == "exact-node"
         assert spec.corner_weights == (1.0,)
-        assert spec.corner_nodes == (
-            {"teff": 4000.0, "log_surface_gravity": 2.0, "m_h": -0.5},
-        )
+        assert spec.corner_nodes == ({"teff": 4000.0, "log_surface_gravity": 2.0, "m_h": -0.5},)
         # the answer IS the node's data, verbatim
         node_spec = grid.node(teff=4000.0, log_surface_gravity=2.0, m_h=-0.5)
         np.testing.assert_array_equal(spec.native.flux, node_spec.native.flux)
@@ -399,14 +394,9 @@ class TestSpectrumClassSplit:
             assert -0.5 <= corner["m_h"] <= 0.0
         # the weights reproduce the answer from the corner fluxes
         rows = np.asarray(
-            [
-                _flux_law(c["teff"], c["log_surface_gravity"], c["m_h"])
-                for c in spec.corner_nodes
-            ]
+            [_flux_law(c["teff"], c["log_surface_gravity"], c["m_h"]) for c in spec.corner_nodes]
         )
-        np.testing.assert_allclose(
-            spec.native.flux[0], spec.corner_weights @ rows
-        )
+        np.testing.assert_allclose(spec.native.flux[0], spec.corner_weights @ rows)
 
     def test_voronoi_answer_carries_its_record(self):
         nodes = [
@@ -421,7 +411,9 @@ class TestSpectrumClassSplit:
         grid = _grid(nodes)
         with pytest.warns(VoronoiInterpolationWarning):
             spec = grid.spectrum(
-                teff=3760.0, log_surface_gravity=1.4, m_h=-0.25,
+                teff=3760.0,
+                log_surface_gravity=1.4,
+                m_h=-0.25,
                 interp="voronoi",
             )
         assert isinstance(spec, InterpSpectrum)

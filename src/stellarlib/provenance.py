@@ -135,9 +135,7 @@ class SourceChain:
     def from_dict(cls, d: dict) -> SourceChain:
         """Rebuild a SourceChain from its dict form."""
         d = dict(d)
-        d["upstream_sources"] = [
-            SourceRecord.from_dict(s) for s in d.get("upstream_sources", [])
-        ]
+        d["upstream_sources"] = [SourceRecord.from_dict(s) for s in d.get("upstream_sources", [])]
         if d.get("immediate_source") is not None:
             d["immediate_source"] = SourceRecord.from_dict(d["immediate_source"])
         d["transformations"] = tuple(d.get("transformations", []))
@@ -201,13 +199,9 @@ class Provenance:
     def from_dict(cls, d: dict) -> Provenance:
         """Rebuild a Provenance from its dict form."""
         return cls(
-            data_sources=tuple(
-                SourceRecord.from_dict(s) for s in d.get("data_sources", [])
-            ),
+            data_sources=tuple(SourceRecord.from_dict(s) for s in d.get("data_sources", [])),
             assets=tuple(DataAsset.from_dict(a) for a in d.get("assets", [])),
-            source_chains=tuple(
-                SourceChain.from_dict(c) for c in d.get("source_chains", [])
-            ),
+            source_chains=tuple(SourceChain.from_dict(c) for c in d.get("source_chains", [])),
             scientific_references=tuple(
                 Reference.from_dict(r) for r in d.get("scientific_references", [])
             ),

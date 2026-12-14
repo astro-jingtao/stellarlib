@@ -240,8 +240,7 @@ class BaselSpectra(UnifiedSpectra):
         if database is not None:
             if release is None:
                 releases = sorted(
-                    {p.release for p in _basel_db(database).products_for("basel")}
-                    - {"format"}
+                    {p.release for p in _basel_db(database).products_for("basel")} - {"format"}
                 )
                 if len(releases) != 1:
                     raise ValueError(
@@ -250,11 +249,7 @@ class BaselSpectra(UnifiedSpectra):
                         f"'basel/{releases[0] if releases else '3.1'}'"
                     )
                 release = releases[0]
-            return cls(
-                _database_grid(
-                    f"basel/{release}", database, label, variant=variant
-                ).sets
-            )
+            return cls(_database_grid(f"basel/{release}", database, label, variant=variant).sets)
         if paths is None:
             raise ValueError(
                 "construct('basel/<release>') requires paths= of the "
@@ -319,9 +314,7 @@ class MilesSpectra(UnifiedSpectra):
                 "tarball, extracted files, or database= of a built database"
             )
         options = {} if params_path is None else {"params_path": params_path}
-        grid = SpectrumGrid.from_paths(
-            "miles", _as_path_list(paths), **options
-        )
+        grid = SpectrumGrid.from_paths("miles", _as_path_list(paths), **options)
         return cls(grid.sets)
 
 
@@ -375,9 +368,7 @@ class StelibSpectra(UnifiedSpectra):
                 "tree or spectrum files, or database= of a built database"
             )
         options = {} if table_path is None else {"table_path": table_path}
-        grid = SpectrumGrid.from_paths(
-            "stelib", _as_path_list(paths), **options
-        )
+        grid = SpectrumGrid.from_paths("stelib", _as_path_list(paths), **options)
         return cls(grid.sets)
 
 
@@ -406,9 +397,7 @@ def _database_grid(
             f"does not pin one release (products: {releases or 'none'}); "
             f"state the release, e.g. {family}/<release>"
         )
-    return db.grid(
-        f"{family}/{releases[0]}", label=label, collection=collection, **selection
-    )
+    return db.grid(f"{family}/{releases[0]}", label=label, collection=collection, **selection)
 
 
 def _as_path_list(paths: str | Path | Iterable[str | Path]) -> list:
@@ -458,9 +447,7 @@ def construct(
 
     family, release = parse_model_spec(model)
     if release is None:
-        raise ValueError(
-            f"model must be version-qualified, e.g. 'bosz/2024'; got {model!r}"
-        )
+        raise ValueError(f"model must be version-qualified, e.g. 'bosz/2024'; got {model!r}")
     try:
         cls = _REGISTRY[family]
     except KeyError:
@@ -470,8 +457,7 @@ def construct(
         ) from None
 
     obj = cls.construct(
-        paths=paths, database=database, label=label,
-        release=release, **family_options
+        paths=paths, database=database, label=label, release=release, **family_options
     )
     if obj.identity.release != release:
         raise ValueError(

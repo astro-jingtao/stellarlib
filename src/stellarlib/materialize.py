@@ -64,9 +64,7 @@ def materialize_grid(
         one.
     """
     if grid.has_holes():
-        holes = [
-            dict(zip(grid.selectable, h)) for h in grid.holes[:5]
-        ]
+        holes = [dict(zip(grid.selectable, h)) for h in grid.holes[:5]]
         raise GridHoleError(
             f"cannot materialize a grid with holes ({len(grid.holes)} "
             f"missing nodes, e.g. {holes}); select a hole-free grid or "
@@ -81,24 +79,19 @@ def materialize_grid(
     identity = grid.identity
     for flat_index in range(int(np.prod(shape))):
         multi = np.unravel_index(flat_index, shape)
-        key = tuple(
-            axes_values[pos][multi[pos]].item() for pos in range(len(shape))
-        )
+        key = tuple(axes_values[pos][multi[pos]].item() for pos in range(len(shape)))
         spectrum = grid.load_node(key)
         native = spectrum.native
         if native.wavelength is None:
             raise WavelengthGridError(
-                "cannot materialize spectra with no wavelength grid "
-                f"attached (node {key})"
+                f"cannot materialize spectra with no wavelength grid attached (node {key})"
             )
         if n_wave is None:
             n_wave = native.wavelength.size
             wavelength = np.asarray(native.wavelength, dtype=np.float64)
             flux_block = np.zeros((*shape, n_wave), dtype=np.float64)
             continuum_block = (
-                np.zeros((*shape, n_wave), dtype=np.float64)
-                if include_continuum
-                else None
+                np.zeros((*shape, n_wave), dtype=np.float64) if include_continuum else None
             )
             has_continuum = native.continuum is not None
         else:
@@ -109,8 +102,7 @@ def materialize_grid(
                 )
             if (native.continuum is not None) != has_continuum:
                 raise WavelengthGridError(
-                    f"node {key} disagrees with the others on continuum "
-                    "presence; refusing to merge"
+                    f"node {key} disagrees with the others on continuum presence; refusing to merge"
                 )
         flux_block[multi] = native.flux
         if include_continuum and has_continuum:

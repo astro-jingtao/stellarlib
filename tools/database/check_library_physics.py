@@ -41,9 +41,7 @@ def blackbody(wavelength_aa: np.ndarray, teff: float) -> np.ndarray:
     """Planck B_lambda in erg / (s cm^2 Angstrom) (cm/s^2 sr units aside)."""
     wl_cm = wavelength_aa * 1e-8
     h, c, k = const.h.cgs.value, const.c.cgs.value, const.k_B.cgs.value
-    return (2 * h * c**2 / wl_cm**5) / (
-        np.expm1(h * c / (wl_cm * k * teff))
-    ) / 1e8  # per Angstrom
+    return (2 * h * c**2 / wl_cm**5) / (np.expm1(h * c / (wl_cm * k * teff))) / 1e8  # per Angstrom
 
 
 def check(directory: str) -> int:

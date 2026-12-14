@@ -52,9 +52,7 @@ LIBRARY_TAR_URL = f"{_TARBALLS}/{LIBRARY_TAR_NAME}"
 PARAMS_NAME = "paramsMILES_v9.1.txt"
 PARAMS_URL = f"{_TARBALLS}/{PARAMS_NAME}"
 LIBRARY_PAGE_NAME = "miles-library.html"
-LIBRARY_PAGE_URL = (
-    f"{_BASE}/pages/stellar-libraries/miles-library.php"
-)
+LIBRARY_PAGE_URL = f"{_BASE}/pages/stellar-libraries/miles-library.php"
 
 # the official tarball's member count (live-verified 2026-11-17: the
 # archive holds exactly the flat s0001.fits..s0985.fits); the reader
@@ -96,6 +94,7 @@ def _library_design() -> ProductDesign:
 
 class MilesAdapter:
     """The MILES family's database adapter: the one official FITS package."""
+
     family = "miles"
     channels: tuple[str, ...] = ()
 
@@ -105,15 +104,11 @@ class MilesAdapter:
         partial form."""
         return [_library_design()]
 
-    def expand_design(
-        self, design: ProductDesign, directory: Path
-    ) -> ProductDesign:
+    def expand_design(self, design: ProductDesign, directory: Path) -> ProductDesign:
         """Replace the phase-1 design once the product holds the upstream manifest part."""
         return design  # whole files; nothing expands inside a build
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The official design a manifest describes (for registered products)."""
         section = manifest.get("family_section") or {}
         mirror = section.get("mirror")
@@ -146,9 +141,7 @@ class MilesAdapter:
     ) -> Mapping:
         """Fetch one missing part over HTTP (streamed, hashed)."""
         if part.url is None:
-            raise SourceUnavailableError(
-                f"{part.name}: no fetch URL in the design"
-            )
+            raise SourceUnavailableError(f"{part.name}: no fetch URL in the design")
         return fetch_streamed_part(part, directory, session=session, log=log)
 
 

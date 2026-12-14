@@ -80,8 +80,11 @@ class TestSetConstruction:
         solar = read_bosz(sources)
         assert len(solar) == 8  # the a+0.25 file is not part of it
         assert solar.notes["selection"] == {
-            "am": 0.0, "cm": 0.0, "vmicro": "family",
-            "files_total": 9, "files_selected": 8,
+            "am": 0.0,
+            "cm": 0.0,
+            "vmicro": "family",
+            "files_total": 9,
+            "files_selected": 8,
         }
         enriched = read_bosz(sources, am=0.25)
         assert len(enriched) == 1
@@ -157,16 +160,10 @@ class TestLoadingAndUnified:
         assert native.wavelength is not None
         assert native.wavelength.shape == native.flux.shape
         # rgf parity: wavelength in micron via the unified transformation
-        np.testing.assert_allclose(
-            spectrum.unified["wavelength_um"], native.wavelength * 1e-4
-        )
+        np.testing.assert_allclose(spectrum.unified["wavelength_um"], native.wavelength * 1e-4)
         # post_processor parity: F_lambda = 4 pi H_lambda
-        np.testing.assert_allclose(
-            spectrum.unified["surface_flux"], 4.0 * np.pi * native.flux
-        )
-        np.testing.assert_allclose(
-            spectrum.unified["continuum"], native.continuum
-        )
+        np.testing.assert_allclose(spectrum.unified["surface_flux"], 4.0 * np.pi * native.flux)
+        np.testing.assert_allclose(spectrum.unified["continuum"], native.continuum)
 
     def test_provenance_carries_assets_and_references(self):
         grid = BoszSpectra([_read_fixture_set()])
@@ -178,8 +175,7 @@ class TestLoadingAndUnified:
         url = next(
             a.source.url
             for a in prov.assets
-            if a.filename
-            == "bosz2024_ms_t4000_g+2.0_m-1.00_a+0.00_c+0.00_v2_r500_resam.txt.gz"
+            if a.filename == "bosz2024_ms_t4000_g+2.0_m-1.00_a+0.00_c+0.00_v2_r500_resam.txt.gz"
         )
         assert url == (
             "https://archive.stsci.edu/hlsps/bosz/bosz2024/r500/m-1.00/"
@@ -216,19 +212,14 @@ class TestCompositionObject:
     def test_construct_composition_selects_the_mirror_slice(self, tmp_path):
         # the renegade a+0.25 file joins a solar directory: the mirror
         # selection is expressed by the BoszComposition parameter object
-        renegade = (
-            tmp_path
-            / "bosz2024_ms_t3500_g+1.0_m+0.00_a+0.25_c+0.00_v2_r500_resam.txt.gz"
-        )
+        renegade = tmp_path / "bosz2024_ms_t3500_g+1.0_m+0.00_a+0.25_c+0.00_v2_r500_resam.txt.gz"
         shutil.copy(DATA / NODE_NAMES[0], renegade)
         for name in NODE_NAMES:
             shutil.copy(DATA / name, tmp_path / name)
         shutil.copy(DATA / "bosz2024_wave_r500.txt", tmp_path)
         solar = construct("bosz/2024", paths=tmp_path)
         assert len(solar) == 8
-        enriched = construct(
-            "bosz/2024", paths=tmp_path, composition=BoszComposition(am=0.25)
-        )
+        enriched = construct("bosz/2024", paths=tmp_path, composition=BoszComposition(am=0.25))
         assert len(enriched) == 1
         assert enriched.sets[0].notes["selection"]["am"] == 0.25
 
@@ -251,15 +242,11 @@ class TestRealDataInterpolation:
         spectrum = grid.spectrum(teff=3750.0, log_surface_gravity=1.5, m_h=-0.5)
         assert grid.last_record.method == "multilinear"
         corners = grid.corner_spectrum(grid.last_record.node_indices[0])
-        np.testing.assert_allclose(
-            spectrum.native.flux, corners.mean(axis=0), rtol=1e-12
-        )
+        np.testing.assert_allclose(spectrum.native.flux, corners.mean(axis=0), rtol=1e-12)
 
     def test_interpolated_between_two_teff_nodes(self):
         grid = BoszSpectra([_read_fixture_set()])
-        spectrum = grid.spectrum(
-            teff=3600.0, log_surface_gravity=1.0, m_h=0.0
-        )
+        spectrum = grid.spectrum(teff=3600.0, log_surface_gravity=1.0, m_h=0.0)
         lo = grid.get_spectrum(teff=3500.0, log_surface_gravity=1.0, m_h=0.0)
         hi = grid.get_spectrum(teff=4000.0, log_surface_gravity=1.0, m_h=0.0)
         np.testing.assert_allclose(

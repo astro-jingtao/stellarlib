@@ -51,13 +51,13 @@ never print output.
 import stellarlib
 
 grid = stellarlib.open_grid("path/to/files", model="bosz/2024")
-node = grid.node(teff=4000.0, log_surface_gravity=3.0, m_h=0.0)   # a published node, strictly
+node = grid.node(teff=4000.0, log_surface_gravity=3.0, m_h=0.0)  # a published node, strictly
 spec = grid.spectrum(teff=4125.0, log_surface_gravity=3.1, m_h=-0.3)
-flux = spec.unified["surface_flux"]          # F_λ = 4πH_λ
+flux = spec.unified["surface_flux"]  # F_λ = 4πH_λ
 
 miles = stellarlib.construct("miles/2011", database="my-db")
 star = miles.spectrum(teff=4125.0, log_surface_gravity=1.4, m_h=-0.3)
-flux = star.unified["observed_flux"]         # relative, per-star normalization
+flux = star.unified["observed_flux"]  # relative, per-star normalization
 ```
 
 - `grid.node(...)` answers the published node's spectrum (a
@@ -94,10 +94,16 @@ its wavelength sidecar automatically from the database.
 ### Build (mirror) a database
 
 ```python
-stellarlib.build_database("my-db", dry_run=True,
-    declarations=[dict(family="bosz"), dict(family="tlusty"),
-                  dict(family="basel"),
-                  dict(family="stelib", source="adac")])
+stellarlib.build_database(
+    "my-db",
+    dry_run=True,
+    declarations=[
+        dict(family="bosz"),
+        dict(family="tlusty"),
+        dict(family="basel"),
+        dict(family="stelib", source="adac"),
+    ],
+)
 ```
 
 Always `dry_run` first. The blueprint declares the family's COMPLETE
@@ -113,7 +119,8 @@ mirror; no fallback between channels).
 
 ```python
 from stellarlib.database.build import verify_database
-verify_database("my-db", workers=8)      # cache=False reads every file in full
+
+verify_database("my-db", workers=8)  # cache=False reads every file in full
 ```
 
 Re-checks every recorded part against size + sha256, backfills records
@@ -129,10 +136,11 @@ migrated portion (the merge below does this) or delete
 ```python
 from stellarlib.database.transfer.export import export_database, run_rsync, verify_transfer
 from stellarlib.database.transfer.merge import merge_database
-export_database("db-a", select=["stelib/library/all"])   # plan under db-a/export/selection/
-run_rsync("db-a", "db-a/export/selection", "host:/path/db-b/")   # or any byte copy
-r = merge_database("db-b-landed-copy", "db-b")           # adds what is missing
-print(r.summary())                                        # merged / completed / kept / conflicts
+
+export_database("db-a", select=["stelib/library/all"])  # plan under db-a/export/selection/
+run_rsync("db-a", "db-a/export/selection", "host:/path/db-b/")  # or any byte copy
+r = merge_database("db-b-landed-copy", "db-b")  # adds what is missing
+print(r.summary())  # merged / completed / kept / conflicts
 ```
 
 - Any subset of product directories is itself a legal database for the
@@ -151,10 +159,15 @@ print(r.summary())                                        # merged / completed /
 
 ```python
 from stellarlib.database.transfer.backup import (
-    create_backup, list_backups, push_backup, restore_backup, verify_backup)
+    create_backup,
+    list_backups,
+    push_backup,
+    restore_backup,
+    verify_backup,
+)
 
-version = create_backup("my-db")       # a version under my-db/backup/; cache=False reads every file
-push_backup("my-db", "user@host:/path/backups/stellarlib/")   # only the objects it lacks
+version = create_backup("my-db")  # a version under my-db/backup/; cache=False reads every file
+push_backup("my-db", "user@host:/path/backups/stellarlib/")  # only the objects it lacks
 verify_backup("my-db", "user@host:/path/backups/stellarlib/", checksum=True)
 list_backups("my-db", "user@host:/path/backups/stellarlib/")
 restore_backup("user@host:/path/backups/stellarlib/", "restored-db")
@@ -192,8 +205,8 @@ python tools/database/db_backup.py backup my-db --destination user@host:/path/ba
 
 ```python
 from stellarlib.database.build import register_local_product
-register_local_product("my-db", "tlusty", "ostar_g",
-    files=vis_files, note="extracted vispec tar")
+
+register_local_product("my-db", "tlusty", "ostar_g", files=vis_files, note="extracted vispec tar")
 ```
 
 ### Resample and bulk access
@@ -201,10 +214,11 @@ register_local_product("my-db", "tlusty", "ostar_g",
 ```python
 from stellarlib.grids.interp import resample_wavelengths
 from stellarlib.materialize import materialize_grid
-spec2 = resample_wavelengths(spec, wavelength_out=new_grid)   # recorded, never native
+
+spec2 = resample_wavelengths(spec, wavelength_out=new_grid)  # recorded, never native
 idx, w, clamped = grid.corner_weights(teff=4125.0, log_surface_gravity=3.1, m_h=-0.3)
-rows = grid.corner_spectrum(idx[0])          # (2^N, n_wave)
-materialize_grid(grid, "block")              # block.npz + block.sources.json
+rows = grid.corner_spectrum(idx[0])  # (2^N, n_wave)
+materialize_grid(grid, "block")  # block.npz + block.sources.json
 ```
 
 ## Reading a result

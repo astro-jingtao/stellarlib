@@ -74,18 +74,25 @@ _BROADENING_NAMES = {
 }
 BOSZ_BROADENINGS: tuple[int | str, ...] = tuple(_BROADENING_NAMES)
 BOSZ_METALLICITIES: tuple[float, ...] = (
-    0.75, 0.5, 0.25, 0.0, -0.25, -0.5, -0.75,
-    -1.0, -1.25, -1.5, -1.75, -2.0, -2.25, -2.5,
+    0.75,
+    0.5,
+    0.25,
+    0.0,
+    -0.25,
+    -0.5,
+    -0.75,
+    -1.0,
+    -1.25,
+    -1.5,
+    -1.75,
+    -2.0,
+    -2.25,
+    -2.5,
 )
 _WAVE_PRODUCT_LABEL = "all"
-_WAVE_FILES = tuple(
-    f"bosz2024_wave_r{r}.txt"
-    for r in (500, 1000, 2000, 5000, 10000, 20000, 50000)
-)
+_WAVE_FILES = tuple(f"bosz2024_wave_r{r}.txt" for r in (500, 1000, 2000, 5000, 10000, 20000, 50000))
 
-_CURL_LINE_RE = re.compile(
-    r'^curl\s+.*--output\s+"([^"]+)"\s+"(https://[^"]+)"'
-)
+_CURL_LINE_RE = re.compile(r'^curl\s+.*--output\s+"([^"]+)"\s+"(https://[^"]+)"')
 
 # The cached copy of one directory's Apache index (upstream serves the
 # listing at the directory URL itself, under no filename of its own).
@@ -147,10 +154,7 @@ def bosz_filename(
 
 def bulkdl_script_name(broadening: int | str, mh: float) -> str:
     """The upstream name of one directory's official bulk-download script."""
-    return (
-        f"hlsp_bosz_bosz2024_sim_{_BROADENING_NAMES[broadening]}_"
-        f"m{mh:+.2f}_v1_bulkdl.sh"
-    )
+    return f"hlsp_bosz_bosz2024_sim_{_BROADENING_NAMES[broadening]}_m{mh:+.2f}_v1_bulkdl.sh"
 
 
 def _metallicity_directory(mh: float) -> str:
@@ -183,9 +187,7 @@ def parse_bulkdl_script(text: str) -> tuple[tuple[str, str], ...]:
     return tuple(pairs)
 
 
-def parse_directory_index(
-    text: str, directory_url: str
-) -> tuple[tuple[str, str], ...]:
+def parse_directory_index(text: str, directory_url: str) -> tuple[tuple[str, str], ...]:
     """Extract every line-identification (filename, url) pair from the
     Apache index of one rorig directory.
 
@@ -275,6 +277,7 @@ def _wave_design() -> ProductDesign:
 
 class BoszAdapter:
     """The BOSZ family's database adapter: the 112 directory mirrors plus the wavelength grids."""
+
     family = "bosz"
     channels: tuple[str, ...] = ()
 
@@ -282,17 +285,11 @@ class BoszAdapter:
         """The complete upstream surface for a ``{"family": "bosz"}``
         blueprint entry: all 112 directory mirrors plus the
         wavelength_grids directory. There is no partial form."""
-        designs = [
-            _directory_design(b, mh)
-            for b in BOSZ_BROADENINGS
-            for mh in BOSZ_METALLICITIES
-        ]
+        designs = [_directory_design(b, mh) for b in BOSZ_BROADENINGS for mh in BOSZ_METALLICITIES]
         designs.append(_wave_design())
         return designs
 
-    def expand_design(
-        self, design: ProductDesign, directory: Path
-    ) -> ProductDesign:
+    def expand_design(self, design: ProductDesign, directory: Path) -> ProductDesign:
         """Replace the phase-1 parts (the bulkdl script, and for rorig
         directories the Apache index) with the phase-1 parts plus every
         file they enumerate, once each is cached in the product
@@ -305,14 +302,8 @@ class BoszAdapter:
         if script.is_file():
             listed = parse_bulkdl_script(script.read_text(encoding="utf-8"))
             known = {p.name for p in parts}
-            parts += [
-                PartDesign(name=name, url=url)
-                for name, url in listed
-                if name not in known
-            ]
-        index_part = next(
-            (p for p in parts if p.role == "directory_index"), None
-        )
+            parts += [PartDesign(name=name, url=url) for name, url in listed if name not in known]
+        index_part = next((p for p in parts if p.role == "directory_index"), None)
         if index_part is not None and index_part.url:
             index = directory / index_part.name
             if index.is_file():
@@ -330,9 +321,7 @@ class BoszAdapter:
             return design
         return dataclasses.replace(design, parts=tuple(parts))
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The official design a manifest describes (for registered products)."""
         section = manifest.get("family_section") or {}
         mirror = section.get("mirror")
@@ -347,8 +336,12 @@ class BoszAdapter:
         return design
 
     def classify_part(
-        self, design: ProductDesign, part: PartDesign, directory: Path,
-        manifest: Mapping, cache: SignatureCache | None = None,
+        self,
+        design: ProductDesign,
+        part: PartDesign,
+        directory: Path,
+        manifest: Mapping,
+        cache: SignatureCache | None = None,
     ) -> PartVerdict:
         """The generic two-state classification, shared by every family."""
         return classify_part_generic(design, part, directory, manifest, cache)
@@ -364,9 +357,7 @@ class BoszAdapter:
     ) -> Mapping:
         """Fetch one missing part over HTTP (streamed, hashed)."""
         if part.url is None:
-            raise SourceUnavailableError(
-                f"{part.name}: no fetch URL in the design"
-            )
+            raise SourceUnavailableError(f"{part.name}: no fetch URL in the design")
         return fetch_streamed_part(part, directory, session=session, log=log)
 
 

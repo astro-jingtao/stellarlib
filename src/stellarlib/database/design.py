@@ -73,6 +73,7 @@ class ProductDesign:
 
 class VerdictKind:
     """The two-state part verdict vocabulary (plus its reasons)."""
+
     OK = "ok"
     MISSING = "missing"
     NONCONFORMING = "nonconforming"
@@ -136,10 +137,7 @@ def classify_part_generic(
             return PartVerdict(
                 part=part.name,
                 kind=VerdictKind.NONCONFORMING,
-                reasons=(
-                    f"integrity: size {size_actual} != recorded "
-                    f"{size_expected} bytes",
-                ),
+                reasons=(f"integrity: size {size_actual} != recorded {size_expected} bytes",),
             )
     actual = cache.sha256(path) if cache is not None else sha256_file(path)
     if actual.lower() != str(expected).lower():
@@ -246,24 +244,24 @@ class FamilyAdapter(Protocol):
         upstream publishing surface, whole units only."""
         ...
 
-    def expand_design(
-        self, design: ProductDesign, directory: Path
-    ) -> ProductDesign:
+    def expand_design(self, design: ProductDesign, directory: Path) -> ProductDesign:
         """Replace a phase-1 design with the full part list once the
         product directory holds the upstream manifest part (a BOSZ
         bulkdl script). Families whose units are single files return
         the design unchanged."""
         ...
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The design a manifest describes (for registered products)."""
         ...
 
     def classify_part(
-        self, design: ProductDesign, part: PartDesign, directory: Path,
-        manifest: Mapping, cache: SignatureCache | None = None,
+        self,
+        design: ProductDesign,
+        part: PartDesign,
+        directory: Path,
+        manifest: Mapping,
+        cache: SignatureCache | None = None,
     ) -> PartVerdict:
         """Judge one designed part: ok, missing, or nonconforming."""
         ...

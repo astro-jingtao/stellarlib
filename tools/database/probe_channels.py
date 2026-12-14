@@ -68,10 +68,7 @@ CHANNELS: list[tuple[str, str, str]] = [
     ),
     (
         "basel-cfa",
-        (
-            "https://vizier.cfa.harvard.edu/viz-bin/asu-txt"
-            "?-source=J%2FA%2BA%2F381%2F524&out.max=1"
-        ),
+        ("https://vizier.cfa.harvard.edu/viz-bin/asu-txt?-source=J%2FA%2BA%2F381%2F524&out.max=1"),
         (
             "the CfA mirror's query view (200 with 'Table or Catalog "
             "not found' in the body = the mirror's J/A+A tree is absent)"
@@ -79,14 +76,8 @@ CHANNELS: list[tuple[str, str, str]] = [
     ),
     (
         "basel-cfa-control",
-        (
-            "https://vizier.cfa.harvard.edu/viz-bin/asu-txt"
-            "?-source=III%2F232&out.max=1"
-        ),
-        (
-            "the same mirror serving a known catalog — separates mirror "
-            "outage from missing tree"
-        ),
+        ("https://vizier.cfa.harvard.edu/viz-bin/asu-txt?-source=III%2F232&out.max=1"),
+        ("the same mirror serving a known catalog — separates mirror outage from missing tree"),
     ),
     (
         "basel-author-page",
@@ -136,26 +127,17 @@ def _probe(label: str, url: str, note: str) -> str:
         return f"FAIL     {label:<24} HTTP {response.status_code}"
     if "not found" in body[:2000].lower():
         telling = next(
-            (
-                line.strip()[:70]
-                for line in body.splitlines()
-                if "not found" in line.lower()
-            ),
+            (line.strip()[:70] for line in body.splitlines() if "not found" in line.lower()),
             first,
         )
-        return (
-            f"BODY-ERROR {label:<24} HTTP 200 but the body says: "
-            f"{telling!r}"
-        )
+        return f"BODY-ERROR {label:<24} HTTP 200 but the body says: {telling!r}"
     return f"OK       {label:<24} HTTP {response.status_code}, ~{size} B: {first!r}"
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry: probe every channel and report."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--basel", action="store_true", help="only the BaSeL channels"
-    )
+    parser.add_argument("--basel", action="store_true", help="only the BaSeL channels")
     args = parser.parse_args(argv)
 
     channels = CHANNELS

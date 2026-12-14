@@ -33,11 +33,7 @@ def _params_without(tmp_path: Path, s_number: int) -> Path:
     drop = f"{s_number:04d}"
     header = lines[0]
     miles_at = header.index("MILES")
-    kept = [
-        ln
-        for ln in lines[3:]
-        if ln[miles_at : miles_at + 6].split()[0] != drop
-    ]
+    kept = [ln for ln in lines[3:] if ln[miles_at : miles_at + 6].split()[0] != drop]
     out = tmp_path / "paramsMILES_v9.1.txt"
     out.write_text("\n".join([*lines[:3], *kept]) + "\n", encoding="utf-8")
     return out
@@ -52,12 +48,12 @@ class TestReadSet:
         assert s.selectable == ("teff", "log_surface_gravity", "m_h")
         assert s.notes["spectra_held"] == 4
         assert s.notes["params_table"] == PARAMS.name
-        assert s.notes["stars_without_parameters"] == [
-            {"s_number": 838, "name": "G156-031"}
-        ]
+        assert s.notes["stars_without_parameters"] == [{"s_number": 838, "name": "G156-031"}]
         (node,) = [n for n in s if n.facts["s_number"] == 985]
         assert node.coordinates == {
-            "teff": 4020.0, "log_surface_gravity": 1.32, "m_h": -0.13,
+            "teff": 4020.0,
+            "log_surface_gravity": 1.32,
+            "m_h": -0.13,
         }
         assert node.facts["star_name"] == "NGC 7789 971(946) Cl"
         assert node.facts["member"] == "s0985.fits"
@@ -121,7 +117,9 @@ class TestFacade:
             spectrum = miles.spectrum(teff=4100.0, log_surface_gravity=1.0, m_h=-0.1)
         assert spectrum.selection_info["method"] == "voronoi"
         assert spectrum.selection_info["returned"] == {
-            "teff": 4020.0, "log_surface_gravity": 1.32, "m_h": -0.13,
+            "teff": 4020.0,
+            "log_surface_gravity": 1.32,
+            "m_h": -0.13,
         }
         assert miles.last_record.method == "voronoi"
         assert miles.last_record.node_values == (
@@ -138,7 +136,9 @@ class TestFacade:
         miles = self._spectra()
         with pytest.raises(ValueError, match="per-star normalizations"):
             miles.spectrum(
-                teff=4100.0, log_surface_gravity=1.0, m_h=-0.1,
+                teff=4100.0,
+                log_surface_gravity=1.0,
+                m_h=-0.1,
                 interp="multilinear",
             )
 
@@ -165,7 +165,9 @@ class TestAdapter:
         (design,) = designs
         assert design.directory_name == "miles/library/all"
         assert [p.role for p in design.parts] == [
-            "archive", "parameters", "provenance_snapshot",
+            "archive",
+            "parameters",
+            "provenance_snapshot",
         ]
         assert design.facts["n_spectra"] == 985
 

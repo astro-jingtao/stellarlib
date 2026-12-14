@@ -47,8 +47,15 @@ PARAMS_NAME_RE = re.compile(r"^paramsMILES.*\.txt$")
 # labels in order (positions are read from each file's own header line,
 # never hardcoded — a shifted layout is a format change, caught loudly)
 _PARAM_LABELS = (
-    "Name", "MILES", "CaT", "SpT", "Teff", "log g", "[Fe/H]",
-    "Refs", "Libraries",
+    "Name",
+    "MILES",
+    "CaT",
+    "SpT",
+    "Teff",
+    "log g",
+    "[Fe/H]",
+    "Refs",
+    "Libraries",
 )
 
 
@@ -63,9 +70,7 @@ def s_number_of(name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def read_miles_fits(
-    source: str | Path | bytes | BinaryIO, name: str
-) -> NativeSpectrum:
+def read_miles_fits(source: str | Path | bytes | BinaryIO, name: str) -> NativeSpectrum:
     """Read one MILES FITS spectrum verbatim.
 
     ``source`` is a path, raw bytes (a tar member), or an open binary
@@ -78,9 +83,7 @@ def read_miles_fits(
     if isinstance(source, (str, Path)):
         with fits.open(source) as hdul:
             return _read_primary(hdul, name)
-    payload = (
-        io.BytesIO(source) if isinstance(source, bytes) else io.BytesIO(source.read())
-    )
+    payload = io.BytesIO(source) if isinstance(source, bytes) else io.BytesIO(source.read())
     with fits.open(payload) as hdul:
         return _read_primary(hdul, name)
 
@@ -115,12 +118,10 @@ def _read_primary(hdul: Any, name: str) -> NativeSpectrum:
         provenance_keys={
             "spectrum_file": name,
             "wavelength_from": (
-                "header linear WCS: value = CRVAL1 + CDELT1 * "
-                "(pixel - CRPIX1), pixel 1-based"
+                "header linear WCS: value = CRVAL1 + CDELT1 * (pixel - CRPIX1), pixel 1-based"
             ),
             "flux_convention": (
-                "relative flux, arbitrary per-star normalization; the "
-                "header states no flux unit"
+                "relative flux, arbitrary per-star normalization; the header states no flux unit"
             ),
         },
     )
@@ -157,7 +158,7 @@ def parse_params_table(text: str) -> dict[int, dict]:
         if not line.strip():
             continue
         fields = [
-            line[starts[i]:(starts[i + 1] if i + 1 < len(starts) else len(line))].strip()
+            line[starts[i] : (starts[i + 1] if i + 1 < len(starts) else len(line))].strip()
             for i in range(len(_PARAM_LABELS))
         ]
         miles_field = fields[1]

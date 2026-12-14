@@ -89,9 +89,7 @@ def main(argv: list[str]) -> int:
     with gzip.open(HERE / "three_columns.vis.7.gz", "wt", newline="") as fh:
         fh.write("5000.0 1e7 0.5\n5001.0 2e7 0.5\n")
     # the suffix-less on-disk name quirk: same bytes, no .gz in the name
-    (HERE / "G30000g300v10.vis.7").write_bytes(
-        (HERE / "G30000g300v10.vis.7.gz").read_bytes()
-    )
+    (HERE / "G30000g300v10.vis.7").write_bytes((HERE / "G30000g300v10.vis.7.gz").read_bytes())
     # the per-composition archive fixture: whole-model packaging
     with tarfile.open(HERE / "Gvispec_fixture.tar", "w") as tar:
         for name in window_names:

@@ -52,6 +52,7 @@ ADAPTERS: dict[str, FamilyAdapter] = {
 @dataclasses.dataclass(frozen=True)
 class ProductReport:
     """One designed product's scan: its design, state, and verdicts."""
+
     design: ProductDesign
     state: str  # "complete" | "incomplete"
     verdicts: tuple[PartVerdict, ...]
@@ -73,6 +74,7 @@ class ProductReport:
 @dataclasses.dataclass(frozen=True)
 class DatabaseReport:
     """A whole database's two-state scan result."""
+
     root: Path
     products: tuple[ProductReport, ...]
     unregistered: tuple[str, ...]
@@ -83,21 +85,11 @@ class DatabaseReport:
 
     def missing_part_count(self) -> int:
         """How many parts the builder could still fetch."""
-        return sum(
-            1
-            for p in self.products
-            for v in p.verdicts
-            if v.kind == VerdictKind.MISSING
-        )
+        return sum(1 for p in self.products for v in p.verdicts if v.kind == VerdictKind.MISSING)
 
     def nonconforming_parts(self) -> list[PartVerdict]:
         """The parts whose integrity failed (human decision)."""
-        return [
-            v
-            for p in self.products
-            for v in p.verdicts
-            if v.kind == VerdictKind.NONCONFORMING
-        ]
+        return [v for p in self.products for v in p.verdicts if v.kind == VerdictKind.NONCONFORMING]
 
     def to_dict(self) -> dict:
         """The report as a JSON-ready mapping."""
@@ -133,10 +125,7 @@ class DatabaseReport:
         if self.unregistered:
             lines += ["", "## Unregistered directories", ""]
             lines += [f"- `{u}`" for u in self.unregistered]
-        counts = {
-            state: len(self.products_by_state(state))
-            for state in ("complete", "incomplete")
-        }
+        counts = {state: len(self.products_by_state(state)) for state in ("complete", "incomplete")}
         lines += [
             "",
             "## Summary",
@@ -144,8 +133,7 @@ class DatabaseReport:
             f"- products: {len(self.products)} "
             f"({counts['complete']} complete, {counts['incomplete']} incomplete)",
             f"- missing parts (builder's automatic work): {self.missing_part_count()}",
-            f"- nonconforming parts (human decision): "
-            f"{len(self.nonconforming_parts())}",
+            f"- nonconforming parts (human decision): {len(self.nonconforming_parts())}",
         ]
         return "\n".join(lines) + "\n"
 
@@ -160,9 +148,7 @@ class DatabaseReport:
             complete = sum(1 for p in items if p.state == "complete")
             incomplete = len(items) - complete
             review = sum(
-                1
-                for p in items
-                if any(v.kind == VerdictKind.NONCONFORMING for v in p.verdicts)
+                1 for p in items if any(v.kind == VerdictKind.NONCONFORMING for v in p.verdicts)
             )
             lines.append(
                 f"{family}: {len(items)} product(s) — "
@@ -199,8 +185,7 @@ def _read_declarations(root: Path) -> list[dict]:
         )
     if schema != "stellarlib-design/2":
         raise ValueError(
-            f"{path}: unknown design schema {schema!r} "
-            "(expected 'stellarlib-design/2')"
+            f"{path}: unknown design schema {schema!r} (expected 'stellarlib-design/2')"
         )
     return list(payload.get("blueprint", []))
 
@@ -210,8 +195,7 @@ def _adapter_for(family: str) -> FamilyAdapter:
         return ADAPTERS[family]
     except KeyError:
         raise ValueError(
-            f"no database adapter for family {family!r}; known: "
-            f"{sorted(ADAPTERS)}"
+            f"no database adapter for family {family!r}; known: {sorted(ADAPTERS)}"
         ) from None
 
 
@@ -258,9 +242,7 @@ def enumerate_designs(
             )
         for design in adapter.designs(declaration):
             if design.directory_name in designs:
-                raise ValueError(
-                    f"duplicate designed product {design.directory_name}"
-                )
+                raise ValueError(f"duplicate designed product {design.directory_name}")
             designs[design.directory_name] = (design, adapter)
     return designs
 
@@ -289,10 +271,7 @@ def _present_design(
             collection=relative.split("/")[1],
             label=manifest["label"],
             kind="local_user_files",
-            parts=tuple(
-                PartDesign(name=name, url=None)
-                for name in (manifest.get("parts") or {})
-            ),
+            parts=tuple(PartDesign(name=name, url=None) for name in (manifest.get("parts") or {})),
         )
     return design, adapter
 
@@ -367,9 +346,7 @@ def _judge(located: _Located, cache: object, progress: Progress | None) -> Produ
     if progress is not None:
         progress.finish_item(located.part_bytes, before)
     state = (
-        "complete"
-        if verdicts and all(v.kind == VerdictKind.OK for v in verdicts)
-        else "incomplete"
+        "complete" if verdicts and all(v.kind == VerdictKind.OK for v in verdicts) else "incomplete"
     )
     return ProductReport(
         design=located.design, state=state, verdicts=verdicts, directory=located.directory
@@ -387,8 +364,7 @@ def _absent_products(
             design=design,
             state="incomplete",
             verdicts=tuple(
-                PartVerdict(part=part.name, kind=VerdictKind.MISSING)
-                for part in design.parts
+                PartVerdict(part=part.name, kind=VerdictKind.MISSING) for part in design.parts
             ),
             directory=None,
         )
@@ -475,9 +451,7 @@ def scan_database(
             else "by reading every file"
         )
         log(f"scanning {len(located)} product(s) ({total_bytes:,} bytes, {how})")
-        progress = Progress(
-            log, "scanned", "products", total=len(located), total_bytes=total_bytes
-        )
+        progress = Progress(log, "scanned", "products", total=len(located), total_bytes=total_bytes)
         cache_view = (
             _ReportingCache(signature_cache, progress.advance)
             if signature_cache is not None
@@ -495,9 +469,7 @@ def scan_database(
         log(f"scanned {len(located)} product(s) in {progress.seconds} s")
     if own_cache:
         signature_cache.save_if_dirty()
-    return DatabaseReport(
-        root=root, products=tuple(reports), unregistered=tuple(unregistered)
-    )
+    return DatabaseReport(root=root, products=tuple(reports), unregistered=tuple(unregistered))
 
 
 def write_status(report: DatabaseReport) -> None:

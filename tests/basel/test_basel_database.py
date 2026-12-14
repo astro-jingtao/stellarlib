@@ -30,9 +30,7 @@ def _registered_db(tmp_path, tar_name, fixture, label="library"):
 
 class TestBlueprintDesigns:
     def test_family_declares_the_three_published_files(self):
-        designs = enumerate_designs(
-            "/nonexistent", declarations=[{"family": "basel"}]
-        )
+        designs = enumerate_designs("/nonexistent", declarations=[{"family": "basel"}])
         assert sorted(designs) == [
             "basel/2.2/library",
             "basel/3.1/library",
@@ -44,9 +42,7 @@ class TestBlueprintDesigns:
         assert design.parts[0].url.endswith("BaSeL3_1.tar.gz")
 
     def test_design_of_manifest_matches_by_archive(self):
-        designs = enumerate_designs(
-            "/nonexistent", declarations=[{"family": "basel"}]
-        )
+        designs = enumerate_designs("/nonexistent", declarations=[{"family": "basel"}])
         _, adapter = designs["basel/2.2/library"]
         design = adapter.design_of_manifest(
             {"family_section": {"mirror": {"archive": "BaSeL2_2.tar.gz"}}},
@@ -54,10 +50,13 @@ class TestBlueprintDesigns:
         )
         assert design is not None
         assert design.directory_name == "basel/2.2/library"
-        assert adapter.design_of_manifest(
-            {"family_section": {"mirror": {"archive": "other.tar"}}},
-            pathlib.Path("."),
-        ) is None
+        assert (
+            adapter.design_of_manifest(
+                {"family_section": {"mirror": {"archive": "other.tar"}}},
+                pathlib.Path("."),
+            )
+            is None
+        )
 
     def test_dry_run_reports_three_products(self, tmp_path, capsys):
         build_database(tmp_path, declarations=[{"family": "basel"}], dry_run=True)
@@ -107,7 +106,9 @@ class TestRegistrationAndOpen:
         shutil.copy2(DATA / "basel2_2_fixture.tar.gz", held / "BaSeL2_2.tar.gz")
         with pytest.raises(ValueError, match="one published file"):
             register_local_product(
-                tmp_path, "basel", "library",
+                tmp_path,
+                "basel",
+                "library",
                 files=[held / "BaSeL3_1.tar.gz", held / "BaSeL2_2.tar.gz"],
                 note="",
             )
@@ -115,8 +116,6 @@ class TestRegistrationAndOpen:
     def test_construct_from_database(self, tmp_path):
 
         _registered_db(tmp_path, "BaSeL3_1.tar.gz", "basel3_1_fixture.tar.gz")
-        grid = stellarlib.construct(
-            "basel/3.1", database=str(tmp_path), variant="PADOVA2000"
-        )
+        grid = stellarlib.construct("basel/3.1", database=str(tmp_path), variant="PADOVA2000")
         assert len(grid) == 8
         assert grid.identity.physics_configuration == "calibration PADOVA2000"

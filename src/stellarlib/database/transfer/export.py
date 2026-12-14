@@ -124,7 +124,9 @@ def _collect_export_entries(
     for product, files in collected:
         file_entries = []
         for path, rel, size, recorded_sha in files:
-            digest = digests[path] if (recorded_sha is None and checksums == "all") else recorded_sha
+            digest = (
+                digests[path] if (recorded_sha is None and checksums == "all") else recorded_sha
+            )
             file_entries.append({"path": rel, "size_bytes": size, "sha256": digest})
             total_bytes += size
             total_files += 1
@@ -183,21 +185,13 @@ def export_database(
     if not root.is_dir():
         raise NotADirectoryError(f"{root} is not a database directory")
     if checksums not in ("recorded", "all"):
-        raise ValueError(
-            f"checksums must be 'recorded' or 'all'; got {checksums!r}"
-        )
-    report = scan_database(
-        root, cache=SignatureCache(root, writable=False), log=log
-    )
+        raise ValueError(f"checksums must be 'recorded' or 'all'; got {checksums!r}")
+    report = scan_database(root, cache=SignatureCache(root, writable=False), log=log)
     present = [p for p in report.products if p.directory is not None]
-    selected = _apply_select(
-        [p.design.directory_name for p in present], select
-    )
+    selected = _apply_select([p.design.directory_name for p in present], select)
     outdir = root / "export" / name
     if outdir.exists():
-        raise FileExistsError(
-            f"{outdir} already exists; choose another name or remove it"
-        )
+        raise FileExistsError(f"{outdir} already exists; choose another name or remove it")
 
     collected = _gather_export_files(root, present, set(selected))
     entries, total_files, total_bytes = _collect_export_entries(
@@ -212,9 +206,7 @@ def export_database(
             "products": len(entries),
             "files": total_files,
             "bytes": total_bytes,
-            "files_without_sha": sum(
-                1 for e in entries for f in e["files"] if f["sha256"] is None
-            ),
+            "files_without_sha": sum(1 for e in entries for f in e["files"] if f["sha256"] is None),
         },
     }
 
@@ -348,9 +340,7 @@ def verify_transfer(
     file_entries = [file_entry for entry in plan["products"] for file_entry in entry["files"]]
     total_bytes = sum(file_entry["size_bytes"] for file_entry in file_entries)
     log(f"verifying {len(file_entries)} file(s) ({total_bytes:,} bytes) against {plan_path}")
-    progress = Progress(
-        log, "verified", "files", total=len(file_entries), total_bytes=total_bytes
-    )
+    progress = Progress(log, "verified", "files", total=len(file_entries), total_bytes=total_bytes)
     for file_entry in file_entries:
         rel = file_entry["path"]
         path = root / rel
@@ -395,8 +385,7 @@ def rsync_command(database: str | Path, export_dir: str | Path, destination: str
     database = Path(database)
     export_dir = Path(export_dir)
     return (
-        f"rsync -ar --progress --files-from={export_dir / 'files.rsync'} "
-        f"{database}/ {destination}"
+        f"rsync -ar --progress --files-from={export_dir / 'files.rsync'} {database}/ {destination}"
     )
 
 
@@ -427,8 +416,7 @@ def run_rsync(
     """
     if shutil.which("rsync") is None:
         raise FileNotFoundError(
-            "rsync is not on PATH; use the copy channel (merge_database) "
-            "instead"
+            "rsync is not on PATH; use the copy channel (merge_database) instead"
         )
     database = Path(database)
     export_dir = Path(export_dir)

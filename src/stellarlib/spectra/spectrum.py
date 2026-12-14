@@ -184,9 +184,7 @@ class Spectrum:
         specs = object.__getattribute__(self, "field_specs")
         if name in specs:
             return object.__getattribute__(self, "unified")[name]
-        raise AttributeError(
-            f"{type(self).__name__!r} object has no attribute {name!r}"
-        )
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
     def parameter_value(self, name: str) -> Any:
         """The scalar value of a parameter for this spectrum.
@@ -355,6 +353,5 @@ class SpectrumSet:
 
     def __repr__(self) -> str:
         return (
-            f"SpectrumSet({self.identity.label}, {len(self)} nodes, "
-            f"axes {list(self.selectable)})"
+            f"SpectrumSet({self.identity.label}, {len(self)} nodes, axes {list(self.selectable)})"
         )

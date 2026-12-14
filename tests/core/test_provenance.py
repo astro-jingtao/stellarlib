@@ -57,9 +57,7 @@ class TestProvenanceBundle:
                     transformations=("decompress gzip", "parse two columns"),
                 ),
             ),
-            scientific_references=(
-                Reference(citation="Meszaros et al. (2024), A&A, 688, A197"),
-            ),
+            scientific_references=(Reference(citation="Meszaros et al. (2024), A&A, 688, A197"),),
             transformations=("parse",),
         )
         again = Provenance.from_dict(provenance.to_dict())

@@ -66,7 +66,7 @@ Open a local directory of BOSZ resampled spectra (the wavelength sidecar is disc
 import stellarlib
 
 grid = stellarlib.open_grid("path/to/bosz/files", model="bosz/2024")
-print(grid.describe())          # axes report what exists; holes are counted
+print(grid.describe())  # axes report what exists; holes are counted
 ```
 
 ### Level 1 — native: the published numbers, verbatim
@@ -75,8 +75,8 @@ Every spectrum object carries `spec.native`: the numeric arrays exactly as the u
 
 ```python
 spec = grid.node(teff=4000.0, log_surface_gravity=3.0, m_h=0.0)  # a NodeSpectrum
-spec.native.flux             # the flux column, exactly as parsed
-spec.native.wavelength       # or None where the file carries no wavelength column
+spec.native.flux  # the flux column, exactly as parsed
+spec.native.wavelength  # or None where the file carries no wavelength column
 spec.to_table(layer="native")  # astropy Table, units = the published convention
 ```
 
@@ -91,9 +91,9 @@ Nothing is renamed, converted, clipped, or filled at this level — and where a 
 - **explicitly absent** (`continuum` for products whose format has no continuum column) — asking for it raises, nothing is synthesized.
 
 ```python
-flux = spec.unified["surface_flux"]      # F_lambda = 4 pi H_lambda (erg/s/cm^2/A)
+flux = spec.unified["surface_flux"]  # F_lambda = 4 pi H_lambda (erg/s/cm^2/A)
 wave_um = spec.unified["wavelength_um"]
-spec.field_info("surface_flux")          # names the native column + transformation
+spec.field_info("surface_flux")  # names the native column + transformation
 ```
 
 The unified layer still holds **one node's published data** — nothing has been interpolated. What bridging happened is inspectable, not implicit: `field_info` returns the field's spec naming the native column and the transformation, the same statement rides in the spectrum's provenance, and every family's full mapping table is generated into `docs/unified-parameters.md`.
@@ -109,10 +109,11 @@ The unified layer still holds **one node's published data** — nothing has been
 
 ```python
 spec = grid.spectrum(teff=4125.0, log_surface_gravity=3.1, m_h=-0.3)
-spec.corner_nodes              # the exact nodes this answer was built from
-spec.corner_weights            # their weights (sum to 1; brackets the query)
-spec = grid.spectrum(teff=4125.0, log_surface_gravity=3.1, m_h=-0.3,
-                     interp="voronoi")   # warns + records the node used
+spec.corner_nodes  # the exact nodes this answer was built from
+spec.corner_weights  # their weights (sum to 1; brackets the query)
+spec = grid.spectrum(
+    teff=4125.0, log_surface_gravity=3.1, m_h=-0.3, interp="voronoi"
+)  # warns + records the node used
 ```
 
 The result is **derived data and says so**, in its class and on its body: every `grid.spectrum(...)` call answers an `InterpSpectrum` carrying the full `InterpolationRecord` (method, the exact corner nodes and their parameter values, the weights, the clamp state) as `spec.record` — the same record left on `grid.last_record` — and the spectrum's provenance names the corner nodes it was built from. The same honesty bounds who may be interpolated at all: empirical libraries (MILES, STELIB) refuse `multilinear` outright — a weighted mix of two arbitrarily-normalized observed stars is not a spectrum of anything — and answer with the nearest parameterized star, warned and recorded.
@@ -124,7 +125,7 @@ The flux there is relative with an arbitrary per-star normalization, so interpol
 ```python
 miles = stellarlib.construct("miles/2011", database="my-db")
 spec = miles.spectrum(teff=4125.0, log_surface_gravity=1.4, m_h=-0.3)
-flux = spec.unified["observed_flux"]     # relative, unitless
+flux = spec.unified["observed_flux"]  # relative, unitless
 ```
 
 ### BaSeL: the calibration variant is a scientific choice
@@ -133,10 +134,11 @@ A BaSeL 3.1 grid additionally states which of the two published calibrations it 
 
 ```python
 db = stellarlib.open_database("my-db")
-basel = db.grid("basel/3.1", variant="WLBC99")     # one grid, one calibration
-spec = basel.spectrum(teff=4125.0, log_surface_gravity=3.1, m_h=-0.75,
-                      interp="voronoi")            # warns + names the node used
-flux = spec.unified["surface_flux"]                # F_lambda = 4 pi H_lambda
+basel = db.grid("basel/3.1", variant="WLBC99")  # one grid, one calibration
+spec = basel.spectrum(
+    teff=4125.0, log_surface_gravity=3.1, m_h=-0.75, interp="voronoi"
+)  # warns + names the node used
+flux = spec.unified["surface_flux"]  # F_lambda = 4 pi H_lambda
 ```
 
 ### Getting the files: local databases as whole-package mirrors
@@ -145,24 +147,31 @@ Build a local database as a mirror of the complete upstream library. The bluepri
 in order) — and `build_database` completes what is missing, one whole unit at a time (`dry_run` first):
 
 ```python
-stellarlib.build_database("my-db", dry_run=True,
-    declarations=[dict(family="bosz"), dict(family="tlusty"),
-                  dict(family="basel"), dict(family="miles"),
-                  dict(family="stelib")])
+stellarlib.build_database(
+    "my-db",
+    dry_run=True,
+    declarations=[
+        dict(family="bosz"),
+        dict(family="tlusty"),
+        dict(family="basel"),
+        dict(family="miles"),
+        dict(family="stelib"),
+    ],
+)
 db = stellarlib.open_database("my-db")
 ```
 
 Fetch rounds choose whole products, never subsets of them: `select=` takes glob patterns over product paths and restricts what one run fetches (the blueprint itself is untouched — later runs complete the rest):
 
 ```python
-stellarlib.build_database("my-db",
-    select=["bosz/rorig/*", "bosz/wavelength_grids/*", "tlusty/*/*"])
+stellarlib.build_database("my-db", select=["bosz/rorig/*", "bosz/wavelength_grids/*", "tlusty/*/*"])
 ```
 
 Large mirror rounds fetch faster with bounded per-pass parallelism — a speed axis only; per-part semantics, the two-state scan, and resume behavior are identical. A BOSZ product is one (broadening, metallicity) directory, so a single metallicity is exactly one product per broadening — `select=["bosz/r500/m+0.00"]` fetches only the solar-metallicity r500 mirror (see `docs/data-sources.md` for the full blueprint inventory):
 
 ```python
 from stellarlib.database.build import FetchOptions
+
 stellarlib.build_database("my-db", select=["bosz/r20000/*"], fetch=FetchOptions(workers=8))
 ```
 
@@ -170,6 +179,7 @@ A full-integrity pass re-checks every recorded part against both its recorded si
 
 ```python
 from stellarlib.database.build import verify_database
+
 verify_database("my-db", workers=8)
 ```
 
@@ -188,16 +198,16 @@ Open one mirrored product as a grid. A BOSZ directory interleaves every composit
 
 ```python
 grid = db.grid("bosz/2024", collection="r500", label="m+0.00")
-grid = db.grid("tlusty/OSTAR2002", label="G")   # one whole vispec tar
-miles = db.grid("miles/2011")                   # the whole empirical library
+grid = db.grid("tlusty/OSTAR2002", label="G")  # one whole vispec tar
+miles = db.grid("miles/2011")  # the whole empirical library
 ```
 
 Files you already hold (an extracted tar, a curated subset) still enter through registration:
 
 ```python
 from stellarlib.database.build import register_local_product
-register_local_product("my-db", "tlusty", "ostar_g",
-                       files=vis_files, note="extracted vispec tar")
+
+register_local_product("my-db", "tlusty", "ostar_g", files=vis_files, note="extracted vispec tar")
 grid = db.grid("tlusty/OSTAR2002", label="ostar_g")
 ```
 
@@ -206,10 +216,11 @@ Move a database (or any subset of it) between machines: export a selection on on
 ```python
 from stellarlib.database.transfer.export import export_database, run_rsync
 from stellarlib.database.transfer.merge import merge_database
+
 export_database("db-on-a", select=["stelib/library/all"])
 run_rsync("db-on-a", "db-on-a/export/selection", "host:/path/db-on-b")
 r = merge_database("db-on-b-partial-copy", "db-on-b")
-print(r.summary())          # merged / completed / kept / conflicts
+print(r.summary())  # merged / completed / kept / conflicts
 verify_database("db-on-b", select=["stelib/library/all"])  # forced re-hash of the migrated portion
 ```
 
@@ -219,10 +230,15 @@ A backup repository is any rsync destination (a local path, `user@host:/path/`, 
 
 ```python
 from stellarlib.database.transfer.backup import (
-    create_backup, list_backups, push_backup, restore_backup, verify_backup)
+    create_backup,
+    list_backups,
+    push_backup,
+    restore_backup,
+    verify_backup,
+)
 
-version = create_backup("my-db")       # every file hashed (cache=False reads each one in full)
-report = push_backup("my-db", "user@host:/path/backups/stellarlib/")   # only what it lacks
+version = create_backup("my-db")  # every file hashed (cache=False reads each one in full)
+report = push_backup("my-db", "user@host:/path/backups/stellarlib/")  # only what it lacks
 verify_backup("my-db", "user@host:/path/backups/stellarlib/", checksum=True)
 list_backups("my-db", "user@host:/path/backups/stellarlib/")
 restore_backup("user@host:/path/backups/stellarlib/", "restored-db")
@@ -241,9 +257,10 @@ The corner order and flat indices are exactly what the downstream sparse-matrix 
 
 ```python
 from stellarlib.materialize import materialize_grid
+
 idx, w, clamped = grid.corner_weights(teff=[4125.0], log_surface_gravity=[3.1], m_h=[-0.3])
-rows = grid.corner_spectrum(idx[0])                    # (8, n_wave)
-materialize_grid(grid, "block")                        # block.npz + block.sources.json
+rows = grid.corner_spectrum(idx[0])  # (8, n_wave)
+materialize_grid(grid, "block")  # block.npz + block.sources.json
 ```
 
 The design reasoning behind the three-level contracts lives in `docs/architecture.md`.

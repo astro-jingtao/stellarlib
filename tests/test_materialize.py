@@ -60,9 +60,7 @@ class TestMaterialize:
         local_names = [*NODE_NAMES, "bosz2024_wave_r500.txt"]
         for name in local_names:
             (scratch / name).write_bytes((DATA / name).read_bytes())
-        local_grid = BoszSpectra(
-            [read_bosz([scratch / n for n in NODE_NAMES])]
-        )
+        local_grid = BoszSpectra([read_bosz([scratch / n for n in NODE_NAMES])])
         out = materialize_grid(local_grid, tmp_path / "block")
         assert out.verify_sources() == []
         (scratch / NODE_NAMES[0]).write_bytes(b"tampered")
@@ -75,9 +73,7 @@ class TestMaterialize:
     def test_corner_mechanism_pairs_with_flux_block(self, tmp_path):
         grid = _grid()
         out = materialize_grid(grid, tmp_path / "block")
-        idx, w, _clamped = out.corner_weights(
-            teff=[3760.0], log_surface_gravity=[1.3], m_h=[-0.25]
-        )
+        idx, w, _clamped = out.corner_weights(teff=[3760.0], log_surface_gravity=[1.3], m_h=[-0.25])
         rows = out.corner_spectrum(idx[0])
         combined = w[0] @ rows
         spectrum = grid.spectrum(teff=3760.0, log_surface_gravity=1.3, m_h=-0.25)
@@ -98,17 +94,11 @@ class TestMaterialize:
     def test_degenerate_one_axis_ladder(self, tmp_path):
         # the rgf-style Teff ladder at fixed log g and [M/H]: the block
         # keeps all three axes, degenerate dimensions included
-        files = [
-            DATA / n
-            for n in NODE_NAMES
-            if "_g+1.0_m+0.00_" in n
-        ]
+        files = [DATA / n for n in NODE_NAMES if "_g+1.0_m+0.00_" in n]
         grid = BoszSpectra([read_bosz(files)])
         out = materialize_grid(grid, tmp_path / "ladder")
         assert out.flux.shape == (2, 1, 1, 300)
-        idx, w, _ = out.corner_weights(
-            teff=[3600.0], log_surface_gravity=[1.0], m_h=[0.0]
-        )
+        idx, w, _ = out.corner_weights(teff=[3600.0], log_surface_gravity=[1.0], m_h=[0.0])
         rows = out.corner_spectrum(idx[0])
         np.testing.assert_allclose(
             (w[0] @ rows),

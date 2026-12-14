@@ -88,8 +88,7 @@ def get_backend(name: str) -> Backend:
         return BACKENDS[name.lower()]
     except KeyError:
         raise UnsupportedModelError(
-            f"no backend registered for library {name!r}; "
-            f"registered families: {sorted(BACKENDS)}"
+            f"no backend registered for library {name!r}; registered families: {sorted(BACKENDS)}"
         ) from None
 
 
@@ -108,9 +107,7 @@ def catalog(family: str) -> dict:
     get_backend(family)  # validates the family name
     path = Path(__file__).parent / family.lower() / "catalog.json"
     if not path.exists():
-        raise SourceUnavailableError(
-            f"library family {family!r} declares no release catalog"
-        )
+        raise SourceUnavailableError(f"library family {family!r} declares no release catalog")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -127,6 +124,5 @@ def parse_model_spec(model: str) -> tuple[str, str | None]:
     if len(parts) == 2 and all(parts):
         return parts[0].lower(), parts[1]
     raise ValueError(
-        f"model must be '<family>' or '<family>/<release>', "
-        f"e.g. 'bosz/2024'; got {model!r}"
+        f"model must be '<family>' or '<family>/<release>', e.g. 'bosz/2024'; got {model!r}"
     )

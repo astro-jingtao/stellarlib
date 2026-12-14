@@ -104,10 +104,7 @@ class TestResolveParametersBosz:
     }
 
     def test_roles_and_values(self):
-        specs = {
-            p.name: p
-            for p in resolve_parameters("bosz", "resampled_spectra", self.DYNAMIC)
-        }
+        specs = {p.name: p for p in resolve_parameters("bosz", "resampled_spectra", self.DYNAMIC)}
         assert specs["teff"].role is ParameterRole.AXIS
         assert specs["teff"].values == (3500.0, 4000.0, 4500.0)
         assert specs["teff"].unit == "K"
@@ -128,10 +125,7 @@ class TestResolveParametersBosz:
     def test_omitted_vmicro_selects_mixed_family_fallback(self):
         dynamic = dict(self.DYNAMIC)
         del dynamic["vmicro"]
-        specs = {
-            p.name: p
-            for p in resolve_parameters("bosz", "resampled_spectra", dynamic)
-        }
+        specs = {p.name: p for p in resolve_parameters("bosz", "resampled_spectra", dynamic)}
         assert specs["microturbulence"].role is ParameterRole.IMPLICIT
         assert "varies by atmosphere family" in specs["microturbulence"].status
 

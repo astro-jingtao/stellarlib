@@ -81,7 +81,13 @@ def _bosz_session() -> _FakeSession:
 
 
 def _built_bosz_db(root: Path) -> Path:
-    build_database(root, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_bosz_session()))
+    build_database(
+        root,
+        declarations=[{"family": "bosz"}],
+        select=["bosz/r500/m+0.00"],
+        log=None,
+        fetch=FetchOptions(session=_bosz_session()),
+    )
     return root
 
 

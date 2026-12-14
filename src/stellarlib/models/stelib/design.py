@@ -71,9 +71,7 @@ def _phase_one() -> ProductDesign:
         label="all",
         kind="official_mirror",
         parts=(
-            PartDesign(
-                name=README_NAME, url=f"{base}/ReadMe", role="provenance_snapshot"
-            ),
+            PartDesign(name=README_NAME, url=f"{base}/ReadMe", role="provenance_snapshot"),
             PartDesign(name=TABLE_NAME, url=f"{base}/table.dat", role="bulk_manifest"),
             PartDesign(name=ATLAS_NAME, url=f"{base}/stelib.ps.gz", role="atlas"),
         ),
@@ -92,14 +90,8 @@ def _expanded(table: Path) -> ProductDesign:
     cor_names = sorted({n for row in rows for n in row["cor_files"] if n})
     obs_names = sorted({n for row in rows for n in row["obs_files"] if n})
     base = CATALOG_BASES[0]
-    parts = [
-        PartDesign(name=f"cor_sp/{name}", url=f"{base}/cor_sp/{name}")
-        for name in cor_names
-    ]
-    parts += [
-        PartDesign(name=f"obs_sp/{name}", url=f"{base}/obs_sp/{name}")
-        for name in obs_names
-    ]
+    parts = [PartDesign(name=f"cor_sp/{name}", url=f"{base}/cor_sp/{name}") for name in cor_names]
+    parts += [PartDesign(name=f"obs_sp/{name}", url=f"{base}/obs_sp/{name}") for name in obs_names]
     return ProductDesign(
         family=design.family,
         collection=design.collection,
@@ -138,9 +130,7 @@ class StelibAdapter:
             return design  # phase one: the tree's top-level files only
         return _expanded(table)
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The official design a manifest describes (for registered products)."""
         section = manifest.get("family_section") or {}
         mirror = section.get("mirror")

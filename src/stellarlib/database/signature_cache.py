@@ -85,9 +85,7 @@ class SignatureCache:
     def __init__(self, root: str | Path, writable: bool = True) -> None:
         """One database's quick-signature cache (a derived accelerator)."""
         self._root = Path(root)
-        self._remapper = _PosixRelativeRemapper(
-            os.path.realpath(str(self._root))
-        )
+        self._remapper = _PosixRelativeRemapper(os.path.realpath(str(self._root)))
         self._store = SignatureStore(
             json_path=str(self._root / SIGNATURE_CACHE_NAME),
             file_remappers=self._remapper,
@@ -145,27 +143,19 @@ class SignatureCache:
         matches one of ``paths`` exactly; returns how many went. The
         scoped form of deleting the whole store: the next scan re-hashes
         exactly these files."""
-        return self._drop_if(
-            lambda rel: rel in {str(p).replace("\\", "/") for p in paths}
-        )
+        return self._drop_if(lambda rel: rel in {str(p).replace("\\", "/") for p in paths})
 
     def forget_prefixes(self, prefixes: Iterable[Path]) -> int:
         """Drop every entry whose file path (relative to the root) lies
         under one of ``prefixes`` (product directories, with or without
         the trailing slash); returns how many went."""
-        cleaned = {
-            str(p).replace("\\", "/").rstrip("/") + "/" for p in prefixes
-        }
+        cleaned = {str(p).replace("\\", "/").rstrip("/") + "/" for p in prefixes}
         return self._drop_if(lambda rel: rel.startswith(tuple(cleaned)))
 
     def _drop_if(self, matches: Callable[[str], bool]) -> int:
         if not self._writable:
             return 0
-        doomed = [
-            key
-            for key in self._store.data
-            if matches(parse_key(key).path)
-        ]
+        doomed = [key for key in self._store.data if matches(parse_key(key).path)]
         for key in doomed:
             del self._store.data[key]
         if doomed:

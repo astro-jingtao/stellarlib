@@ -73,9 +73,7 @@ def _collect_sources(
     if isinstance(sources, (str, os.PathLike)):
         p = Path(sources)
         if p.is_dir():
-            files = sorted(
-                q for q in p.rglob("*") if q.is_file() and not q.name.startswith(".")
-            )
+            files = sorted(q for q in p.rglob("*") if q.is_file() and not q.name.startswith("."))
             return files, p
         return [p], p.parent
     paths: list[Path] = []
@@ -83,11 +81,7 @@ def _collect_sources(
         p = Path(s)
         if p.is_dir():
             paths.extend(
-                sorted(
-                    q
-                    for q in p.rglob("*")
-                    if q.is_file() and not q.name.startswith(".")
-                )
+                sorted(q for q in p.rglob("*") if q.is_file() and not q.name.startswith("."))
             )
         else:
             paths.append(p)
@@ -159,8 +153,7 @@ def _select_composition(
         )
     if vmicro is None:
         kept = [
-            f for f in selected
-            if f["vmicro"] == family_for(int(f["teff"]), float(f["logg"]))[1]
+            f for f in selected if f["vmicro"] == family_for(int(f["teff"]), float(f["logg"]))[1]
         ]
     else:
         kept = [f for f in selected if f["vmicro"] == int(vmicro)]
@@ -196,9 +189,7 @@ def read_bosz(
     files, base = _collect_sources(sources)
     spectrum_files = [f for f in files if recognize_bosz(f)]
     if not spectrum_files:
-        raise UnrecognizedFormatError(
-            f"no BOSZ 2024 resam files found among {base}"
-        )
+        raise UnrecognizedFormatError(f"no BOSZ 2024 resam files found among {base}")
 
     parsed = []
     for f in spectrum_files:
@@ -209,16 +200,13 @@ def read_bosz(
     total = len(parsed)
     am = round(float(am), 2)
     cm = round(float(cm), 2)
-    all_facts, vmicro_policy = _select_composition(
-        parsed, am, cm, vmicro, base
-    )
+    all_facts, vmicro_policy = _select_composition(parsed, am, cm, vmicro, base)
 
     def _single(key: str) -> object:
         values = sorted({facts[key] for facts in all_facts})
         if len(values) != 1:
             raise MetadataConflictError(
-                f"one set holds one {key}; found {values} — split the "
-                "sources per product"
+                f"one set holds one {key}; found {values} — split the sources per product"
             )
         return values[0]
 
@@ -265,8 +253,7 @@ def read_bosz(
         source=SourceRecord(
             source_class=SourceClass.OFFICIAL_ARCHIVE,
             url=(
-                "https://archive.stsci.edu/hlsps/bosz/bosz2024/"
-                f"wavelength_grids/{wave_file.name}"
+                f"https://archive.stsci.edu/hlsps/bosz/bosz2024/wavelength_grids/{wave_file.name}"
             ),
             status=SourceStatus.NOT_CHECKED,
         ),

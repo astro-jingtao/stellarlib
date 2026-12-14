@@ -42,7 +42,5 @@ def verify_checksum(path: str | Path, expected: str | None) -> str:
     """
     actual = sha256_file(path)
     if expected is not None and actual.lower() != expected.lower():
-        raise DataIntegrityError(
-            f"{path}: sha256 {actual} does not match expected {expected}"
-        )
+        raise DataIntegrityError(f"{path}: sha256 {actual} does not match expected {expected}")
     return actual

@@ -81,9 +81,7 @@ class TestSetConstruction:
 
     def test_explicit_release_validated_against_span(self):
         with pytest.raises(AmbiguousConventionError, match="spans Teff"):
-            read_tlusty(
-                [DATA / n for n in BSTAR_NAMES[:2]], release="OSTAR2002"
-            )
+            read_tlusty([DATA / n for n in BSTAR_NAMES[:2]], release="OSTAR2002")
 
     def test_mixed_composition_refused(self, tmp_path):
         files = [DATA / "G30000g300v10.vis.7.gz", DATA / "BG15000g175v20.vis.7.gz"]
@@ -98,9 +96,7 @@ class TestSetConstruction:
             + [DATA / n.replace(".vis.7.", ".vis.17.") for n in OSTAR_NAMES]
         )
         assert len(set_) == 4
-        assert set_.notes["kind17_files"] == [
-            n.replace(".vis.7.", ".vis.17.") for n in OSTAR_NAMES
-        ]
+        assert set_.notes["kind17_files"] == [n.replace(".vis.7.", ".vis.17.") for n in OSTAR_NAMES]
         for node in set_:
             assert node.facts["continuum_member"].endswith(".vis.17.gz")
         assert not [w for w in recwarn.list if "kind-17" in str(w.message)]
@@ -128,9 +124,7 @@ class TestVispecTar:
     def test_tar_loader_streams_members(self):
         grid = TlustySpectra([read_tlusty(TAR)])
         spectrum = grid.spectrum(teff=31250.0, log_surface_gravity=3.125)
-        np.testing.assert_allclose(
-            spectrum.native.flux, 3.125 * 3.125 * WAVE / 1000.0
-        )
+        np.testing.assert_allclose(spectrum.native.flux, 3.125 * 3.125 * WAVE / 1000.0)
         assert spectrum.unified["wavelength"][0] == pytest.approx(5000.0)
 
     def test_tar_continuum_readable_from_member_name(self):
@@ -189,7 +183,9 @@ class TestOpenGrid:
     def test_open_grid_distinguishes_bosz(self, tmp_path):
         # a BOSZ file and a TLUSTY file in one tree: sniffing refuses
         bosz = (
-            Path(__file__).parent.parent / "data" / "bosz"
+            Path(__file__).parent.parent
+            / "data"
+            / "bosz"
             / "bosz2024_ms_t3500_g+1.0_m+0.00_a+0.00_c+0.00_v2_r500_resam.txt.gz"
         )
         shutil.copy(bosz, tmp_path / bosz.name)
@@ -207,36 +203,26 @@ class TestBilinearInterpolation:
         # fixture loggs run 3.0-3.25, so query inside: (31250, 3.125)
         spectrum = grid.spectrum(teff=31250.0, log_surface_gravity=3.125)
         assert grid.last_record.method == "multilinear"
-        np.testing.assert_allclose(
-            spectrum.native.flux, 3.125 * 3.125 * WAVE / 1000.0
-        )
+        np.testing.assert_allclose(spectrum.native.flux, 3.125 * 3.125 * WAVE / 1000.0)
 
     def test_midpoint_equals_corner_mean(self):
         grid = _ostar_grid()
         spectrum = grid.spectrum(teff=31250.0, log_surface_gravity=3.125)
         corners = grid.corner_spectrum(grid.last_record.node_indices[0])
-        np.testing.assert_allclose(
-            spectrum.native.flux, corners.mean(axis=0), rtol=1e-12
-        )
+        np.testing.assert_allclose(spectrum.native.flux, corners.mean(axis=0), rtol=1e-12)
 
     def test_node_and_edge_cases(self):
         grid = _ostar_grid()
         spectrum = grid.spectrum(teff=30000.0, log_surface_gravity=3.0)
         assert grid.last_record.method == "exact-node"
-        np.testing.assert_allclose(
-            spectrum.native.flux, 3.0 * 3.0 * WAVE / 1000.0
-        )
+        np.testing.assert_allclose(spectrum.native.flux, 3.0 * 3.0 * WAVE / 1000.0)
 
         with pytest.raises(UnsafeInterpolationError, match="outside"):
             grid.spectrum(teff=20000.0, log_surface_gravity=3.0)
 
         with pytest.warns(ClampedInterpolationWarning):
-            clamped = grid.spectrum(
-                teff=20000.0, log_surface_gravity=3.0, range_policy="clamp"
-            )
-        np.testing.assert_allclose(
-            clamped.native.flux, 3.0 * 3.0 * WAVE / 1000.0
-        )
+            clamped = grid.spectrum(teff=20000.0, log_surface_gravity=3.0, range_policy="clamp")
+        np.testing.assert_allclose(clamped.native.flux, 3.0 * 3.0 * WAVE / 1000.0)
 
     def test_unified_fields(self):
         grid = _ostar_grid()

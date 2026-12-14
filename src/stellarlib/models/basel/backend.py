@@ -107,10 +107,7 @@ class _Source:
         with tarfile.open(self.path, "r") as tf:
             payload = tf.extractfile(self.member)
             if payload is None:
-                raise DataIntegrityError(
-                    f"{self.member}: not a regular member of "
-                    f"{self.path.name}"
-                )
+                raise DataIntegrityError(f"{self.member}: not a regular member of {self.path.name}")
             return payload.read().decode("utf-8")
 
 
@@ -149,9 +146,7 @@ def _enumerate_paths(
         if p.is_dir():
             paths.extend(
                 sorted(
-                    q
-                    for q in p.rglob("*")
-                    if q.is_file() and (recognize_basel(q) or _is_tar(q))
+                    q for q in p.rglob("*") if q.is_file() and (recognize_basel(q) or _is_tar(q))
                 )
             )
         else:
@@ -181,16 +176,13 @@ def _collect_sources(
         if _is_tar(p):
             if tar_path is not None:
                 raise ValueError(
-                    "one set holds one published tarball; pass the 2.2 or "
-                    "the 3.1 tar, not both"
+                    "one set holds one published tarball; pass the 2.2 or the 3.1 tar, not both"
                 )
             tar_path = p
         elif recognize_basel(p):
             files.append(p)
         else:
-            raise UnrecognizedFormatError(
-                f"{p}: not a BaSeL cor file or a published tarball"
-            )
+            raise UnrecognizedFormatError(f"{p}: not a BaSeL cor file or a published tarball")
 
     if tar_path is not None:
         out = _tar_sources(tar_path)
@@ -198,8 +190,7 @@ def _collect_sources(
         out = [_Source(path=p, member=None, name=p.name) for p in files]
     if not out:
         raise UnrecognizedFormatError(
-            f"{tar_path if tar_path is not None else files[0]}: no BaSeL "
-            "cor files found"
+            f"{tar_path if tar_path is not None else files[0]}: no BaSeL cor files found"
         )
     return out, tar_path
 
@@ -225,15 +216,12 @@ def _resolve_variant(
     variants.
     """
     if variant is not None and variant not in VARIANTS_31:
-        raise ValueError(
-            f"variant must be one of {VARIANTS_31} or None, got {variant!r}"
-        )
+        raise ValueError(f"variant must be one of {VARIANTS_31} or None, got {variant!r}")
     present = tuple(v for v in VARIANTS_31 if v in {s.parent_dir() for s in cor_sources})
     if release != "3.1":
         if variant is not None:
             raise ValueError(
-                f"BaSeL {release} publishes no calibration variants; "
-                "leave variant unset"
+                f"BaSeL {release} publishes no calibration variants; leave variant unset"
             )
         return None, cor_sources
     if len(present) > 1:
@@ -244,14 +232,11 @@ def _resolve_variant(
                 "recalibrations; pass variant='WLBC99' or "
                 "variant='PADOVA2000'"
             )
-        return variant, [
-            s for s in cor_sources if s.parent_dir() == variant
-        ]
+        return variant, [s for s in cor_sources if s.parent_dir() == variant]
     if len(present) == 1:
         if variant is not None and variant != present[0]:
             raise MetadataConflictError(
-                f"variant {variant!r} requested but the sources hold "
-                f"{present[0]!r}"
+                f"variant {variant!r} requested but the sources hold {present[0]!r}"
             )
         return present[0], cor_sources
     # flat file set: the files do not state their calibration — the
@@ -319,9 +304,7 @@ def _index_file(
     return file_wave, nodes, mismatches
 
 
-def _provenance_for(
-    tar_path: Path | None, cor_sources: list[_Source], release: str
-) -> Provenance:
+def _provenance_for(tar_path: Path | None, cor_sources: list[_Source], release: str) -> Provenance:
     """Provenance assets: the whole tarball when the set streams from
     one, one record per held file otherwise."""
     if tar_path is not None:
@@ -453,8 +436,7 @@ def read_basel(
     releases = {parse_filename(s.name)["release"] for s in cor_sources}
     if len(releases) != 1:
         raise MetadataConflictError(
-            f"one set holds one BaSeL version; found files of "
-            f"{sorted(releases)}"
+            f"one set holds one BaSeL version; found files of {sorted(releases)}"
         )
     release = releases.pop()
     if release == "2.2":
@@ -478,9 +460,7 @@ def read_basel(
     file_blocks: dict[str, int] = {}
     for source in cor_sources:
         facts = parse_filename(source.name)
-        file_wave, file_nodes, file_mismatches = _index_file(
-            source, facts["m_h"], release, variant
-        )
+        file_wave, file_nodes, file_mismatches = _index_file(source, facts["m_h"], release, variant)
         if wavelength is None:
             wavelength = file_wave
         elif not np.array_equal(wavelength, file_wave):
@@ -499,9 +479,7 @@ def read_basel(
         release,
         {
             "teff": tuple(sorted({n.coordinates["teff"] for n in nodes})),
-            "logg": tuple(
-                sorted({n.coordinates["log_surface_gravity"] for n in nodes})
-            ),
+            "logg": tuple(sorted({n.coordinates["log_surface_gravity"] for n in nodes})),
             "m_h": tuple(sorted({n.coordinates["m_h"] for n in nodes})),
         },
     )

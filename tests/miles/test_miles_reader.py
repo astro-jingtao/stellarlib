@@ -46,15 +46,11 @@ class TestReadFits:
         assert native.metadata["object"] == "HD224930"
         assert native.metadata["timexpo"] == -999.0  # REDUCEME sentinel kept
         assert "CRVAL1" in native.provenance_keys["wavelength_from"]
-        assert native.provenance_keys["flux_convention"].startswith(
-            "relative flux"
-        )
+        assert native.provenance_keys["flux_convention"].startswith("relative flux")
 
     def test_bytes_input_matches_path_input(self):
         by_path = read_miles_fits(DATA / "s0002.fits", "s0002.fits")
-        by_bytes = read_miles_fits(
-            (DATA / "s0002.fits").read_bytes(), "s0002.fits"
-        )
+        by_bytes = read_miles_fits((DATA / "s0002.fits").read_bytes(), "s0002.fits")
         assert np.array_equal(by_path.flux, by_bytes.flux)
         assert np.array_equal(by_path.wavelength, by_bytes.wavelength)
 
@@ -105,10 +101,7 @@ class TestParamsTable:
             parse_params_table(text)
 
     def test_duplicate_s_number_fails(self):
-        row = (
-            "HD224930               0001         G3 V            5305"
-            "   4.49    -0.75   SKC   L\n"
-        )
+        row = "HD224930               0001         G3 V            5305   4.49    -0.75   SKC   L\n"
         text = (
             "Name                  MILES   CaT   SpT            Teff"
             "   log g   [Fe/H]  Refs   Libraries\n"

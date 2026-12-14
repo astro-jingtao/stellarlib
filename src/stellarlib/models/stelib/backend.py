@@ -87,11 +87,7 @@ def _collect_files(
         path = Path(source)
         if path.is_dir():
             files.extend(
-                sorted(
-                    q
-                    for q in path.rglob("*")
-                    if q.is_file() and not q.name.startswith(".")
-                )
+                sorted(q for q in path.rglob("*") if q.is_file() and not q.name.startswith("."))
             )
         else:
             files.append(path)
@@ -157,9 +153,7 @@ def _split_rows_by_parameters(
         held = [name for name in row["cor_files"] if name in members]
         if not held:
             continue
-        second_spectra.extend(
-            {"star": row["star"], "spectrum_file": name} for name in held[1:]
-        )
+        second_spectra.extend({"star": row["star"], "spectrum_file": name} for name in held[1:])
         if None in (row["teff"], row["log_surface_gravity"], row["m_h"]):
             without_parameters.append({"star": row["star"], "spectrum_file": held[0]})
         else:
@@ -190,8 +184,7 @@ def read_stelib(
     members, observed = _split_corrected_observed(files)
     if not members:
         raise UnrecognizedFormatError(
-            f"no STELIB corrected spectra (*_V<version>.fits) found among "
-            f"{Path(files[0]).parent}"
+            f"no STELIB corrected spectra (*_V<version>.fits) found among {Path(files[0]).parent}"
         )
     missing_rows = sorted(set(members) - set(by_cor_name))
     if missing_rows:
@@ -200,9 +193,7 @@ def read_stelib(
             f"star-table row (first {missing_rows[0]}); the package is "
             "inconsistent — re-fetch the table with the spectra"
         )
-    parameterized, without_parameters, second_spectra = (
-        _split_rows_by_parameters(rows, members)
-    )
+    parameterized, without_parameters, second_spectra = _split_rows_by_parameters(rows, members)
     rows_without_corrected = [
         {"star": row["star"], "observed_only": row["obs_files"]}
         for row in rows
@@ -215,9 +206,7 @@ def read_stelib(
         "library",
         {
             "teff": tuple(float(row["teff"]) for _, row in parameterized),
-            "logg": tuple(
-                float(row["log_surface_gravity"]) for _, row in parameterized
-            ),
+            "logg": tuple(float(row["log_surface_gravity"]) for _, row in parameterized),
             "m_h": tuple(float(row["m_h"]) for _, row in parameterized),
         },
     )

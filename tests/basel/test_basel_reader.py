@@ -81,20 +81,24 @@ class TestCorParsing:
         truncated = parseable(lines[:-10])
         with pytest.raises(DataIntegrityError, match="do not fit"):
             parse_cor_index(truncated, "x.cor")
-        broken_param = parseable([
-            *lines[:HEADER_LINES], "garbage", *lines[HEADER_LINES + 1 :],
-        ])
+        broken_param = parseable(
+            [
+                *lines[:HEADER_LINES],
+                "garbage",
+                *lines[HEADER_LINES + 1 :],
+            ]
+        )
         with pytest.raises(DataIntegrityError, match="does not follow"):
             parse_cor_index(broken_param, "x.cor")
-        short_flux = parseable([
-            *lines[: HEADER_LINES + 1],
-            lines[HEADER_LINES + 1][:-11],
-            *lines[HEADER_LINES + 2 :],
-        ])
+        short_flux = parseable(
+            [
+                *lines[: HEADER_LINES + 1],
+                lines[HEADER_LINES + 1][:-11],
+                *lines[HEADER_LINES + 2 :],
+            ]
+        )
         with pytest.raises(DataIntegrityError, match="flux values"):
             parse_cor(short_flux, "x.cor")
-        padded_header = parseable(
-            [f"{9.1:10.1f}" * 8] * HEADER_LINES + lines[HEADER_LINES:]
-        )
+        padded_header = parseable([f"{9.1:10.1f}" * 8] * HEADER_LINES + lines[HEADER_LINES:])
         with pytest.raises(DataIntegrityError, match="wavelength header"):
             parse_cor_index(padded_header, "x.cor")

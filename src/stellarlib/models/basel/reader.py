@@ -124,8 +124,7 @@ def _parse_header(lines: list[str], name: str) -> np.ndarray:
                 values.append(float(token))
             except ValueError:
                 raise DataIntegrityError(
-                    f"{name}: wavelength header token {token!r} is not a "
-                    "number (FORTRAN 8f10.1)"
+                    f"{name}: wavelength header token {token!r} is not a number (FORTRAN 8f10.1)"
                 ) from None
     if len(values) != N_WAVE:
         raise DataIntegrityError(
@@ -200,8 +199,9 @@ def parse_cor_index(text: str, name: str) -> tuple[np.ndarray, tuple[CorBlock, .
     n_blocks = _check_structure(lines, name)
     wavelength = _parse_header(lines, name)
     blocks = tuple(
-        _parse_param_line(lines[HEADER_LINES + k * BLOCK_LINES], name,
-                          HEADER_LINES + k * BLOCK_LINES)
+        _parse_param_line(
+            lines[HEADER_LINES + k * BLOCK_LINES], name, HEADER_LINES + k * BLOCK_LINES
+        )
         for k in range(n_blocks)
     )
     return wavelength, blocks
@@ -215,8 +215,9 @@ def parse_cor(text: str, name: str) -> CorFile:
     blocks = []
     fluxes = []
     for k in range(n_blocks):
-        block = _parse_param_line(lines[HEADER_LINES + k * BLOCK_LINES], name,
-                                  HEADER_LINES + k * BLOCK_LINES)
+        block = _parse_param_line(
+            lines[HEADER_LINES + k * BLOCK_LINES], name, HEADER_LINES + k * BLOCK_LINES
+        )
         blocks.append(block)
         fluxes.append(_block_flux(lines, block, name))
     return CorFile(

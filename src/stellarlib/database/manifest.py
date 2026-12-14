@@ -93,8 +93,7 @@ class ManifestHeader:
 def _validate(manifest: Mapping, path: Path) -> None:
     if manifest.get("schema") != MANIFEST_SCHEMA:
         raise DataIntegrityError(
-            f"{path}: schema {manifest.get('schema')!r} is not "
-            f"{MANIFEST_SCHEMA!r}"
+            f"{path}: schema {manifest.get('schema')!r} is not {MANIFEST_SCHEMA!r}"
         )
     for key in ("family", "release", "label", "kind", "source_class", "parts"):
         if key not in manifest:

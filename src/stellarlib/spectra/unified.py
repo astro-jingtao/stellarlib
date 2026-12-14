@@ -34,9 +34,7 @@ __all__ = ["TRANSFORMATIONS", "UnifiedView"]
 _SPEED_OF_LIGHT_NM_S = 2.99792458e17  # nm/s
 
 
-def _fnu_per_hz_to_flambda_per_angstrom(
-    values: np.ndarray, native: NativeSpectrum
-) -> np.ndarray:
+def _fnu_per_hz_to_flambda_per_angstrom(values: np.ndarray, native: NativeSpectrum) -> np.ndarray:
     """f_nu [per Hz] -> f_lambda [per Angstrom], lambda in nm natively.
 
     f_lambda = f_nu * c / lambda^2 with lambda in nm; the / 10 converts
@@ -77,8 +75,7 @@ class UnifiedView:
         self,
         native: NativeSpectrum,
         field_specs: Mapping[str, FieldSpec],
-        computations: Mapping[str, Callable[[NativeSpectrum], np.ndarray]]
-        | None = None,
+        computations: Mapping[str, Callable[[NativeSpectrum], np.ndarray]] | None = None,
         constants: Mapping[str, Any] | None = None,
     ) -> None:
         """Hold the specs over one native spectrum (nothing computed yet)."""
@@ -111,9 +108,7 @@ class UnifiedView:
         try:
             return self._specs[name]
         except KeyError:
-            raise KeyError(
-                f"no unified field {name!r}; available: {self.field_names}"
-            ) from None
+            raise KeyError(f"no unified field {name!r}; available: {self.field_names}") from None
 
     def has_field(self, name: str) -> bool:
         """Whether the view maps a unified field of this name."""
@@ -128,10 +123,7 @@ class UnifiedView:
             return np.asarray(self._native.flux)
         if native_name == "continuum":
             if self._native.continuum is None:
-                raise KeyError(
-                    "native field 'continuum' is not present in this "
-                    "product's files"
-                )
+                raise KeyError("native field 'continuum' is not present in this product's files")
             return np.asarray(self._native.continuum)
         if native_name == "wavelength":
             if self._native.wavelength is None:
@@ -168,9 +160,7 @@ class UnifiedView:
                 ) from None
             return fn(self._native)
         if spec.native_name is None:
-            raise KeyError(
-                f"unified field {name!r} has no native source declared"
-            )
+            raise KeyError(f"unified field {name!r} has no native source declared")
         values = self._native_array(spec.native_name)
         if spec.origin is FieldOrigin.NATIVE:
             return values
@@ -185,9 +175,7 @@ class UnifiedView:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 return fn(values, self._native)
-        raise NotImplementedError(
-            f"origin {spec.origin!r} of field {name!r} is not implemented"
-        )
+        raise NotImplementedError(f"origin {spec.origin!r} of field {name!r} is not implemented")
 
     def to_table(self) -> Table:
         """The unified layer as an astropy Table (specs in the meta)."""

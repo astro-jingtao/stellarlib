@@ -102,19 +102,14 @@ def _validated_axes(
     arrays: non-empty, 1-D, strictly increasing unless degenerate."""
     names = tuple(axes)
     if set(names) != set(queries):
-        raise ValueError(
-            f"queries must name exactly the axes {names}; got "
-            f"{sorted(queries)}"
-        )
+        raise ValueError(f"queries must name exactly the axes {names}; got {sorted(queries)}")
     arrays = {}
     for name in names:
         axis = np.asarray(axes[name], dtype=np.float64)
         if axis.ndim != 1 or axis.size < 1:
             raise ValueError(f"axis {name!r} must be a non-empty 1-D array")
         if axis.size > 1 and not np.all(np.diff(axis) > 0):
-            raise ValueError(
-                f"axis {name!r} must be strictly increasing"
-            )
+            raise ValueError(f"axis {name!r} must be strictly increasing")
         arrays[name] = axis
     return names, arrays
 
@@ -124,10 +119,7 @@ def _query_arrays_of(
     queries: Mapping[str, float | Sequence[float]],
 ) -> dict[str, np.ndarray]:
     """Queries as 1-D float64 arrays, all sharing one length."""
-    qs = {
-        name: np.atleast_1d(np.asarray(queries[name], dtype=np.float64))
-        for name in names
-    }
+    qs = {name: np.atleast_1d(np.asarray(queries[name], dtype=np.float64)) for name in names}
     n = None
     for name, q in qs.items():
         if q.ndim != 1:
@@ -158,9 +150,7 @@ def _fill_corners(
     idx = np.empty((n, n_corners), dtype=np.int64)
     w = np.empty((n, n_corners), dtype=np.float64)
     # strides of the C-order ravel over the axis product
-    strides = np.concatenate(
-        [np.cumprod(sizes[::-1])[::-1][1:], [1]]
-    )
+    strides = np.concatenate([np.cumprod(sizes[::-1])[::-1][1:], [1]])
     fractions = {}
     cell_index = {}
     cell_step = {}
@@ -214,10 +204,7 @@ def corner_weights(
     names, arrays = _validated_axes(axes, queries)
     qs = _query_arrays_of(names, queries)
     idx, w = _fill_corners(names, arrays, qs)
-    clamped = tuple(
-        (qs[name] < arrays[name][0]) | (qs[name] > arrays[name][-1])
-        for name in names
-    )
+    clamped = tuple((qs[name] < arrays[name][0]) | (qs[name] > arrays[name][-1]) for name in names)
     return idx, w, clamped
 
 
@@ -258,9 +245,7 @@ def voronoi_nearest(
     tree_points = np.asarray(available_keys, dtype=np.float64) / scale_vector
     query_points = np.atleast_2d(np.asarray(queries, dtype=np.float64)) / scale_vector
     if tree_points.ndim != 2 or tree_points.shape[1] != len(names):
-        raise ValueError(
-            f"available keys must have one value per axis {names}"
-        )
+        raise ValueError(f"available keys must have one value per axis {names}")
     tree = cKDTree(tree_points)
     distances, indices = tree.query(query_points, k=1)
     return np.asarray(indices), np.asarray(distances, dtype=np.float64), scales
@@ -304,9 +289,7 @@ def resample_wavelengths(
         )
     wave = np.asarray(native.wavelength, dtype=np.float64)
     if wave.size < 2 or not np.all(np.diff(wave) > 0):
-        raise UnsafeInterpolationError(
-            "the spectrum's wavelength grid must be strictly increasing"
-        )
+        raise UnsafeInterpolationError("the spectrum's wavelength grid must be strictly increasing")
     new_wave = np.asarray(list(wavelength_out), dtype=np.float64)
     if new_wave.size < 1 or not np.all(np.diff(new_wave) > 0):
         raise UnsafeInterpolationError(
@@ -322,9 +305,7 @@ def resample_wavelengths(
 
     new_flux = np.interp(new_wave, wave, native.flux)
     new_continuum = (
-        np.interp(new_wave, wave, native.continuum)
-        if native.continuum is not None
-        else None
+        np.interp(new_wave, wave, native.continuum) if native.continuum is not None else None
     )
 
     transformation = (

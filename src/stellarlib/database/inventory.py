@@ -24,9 +24,7 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def refresh_inventory(
-    root: Path, *, log: Callable[[str], None] | None = say_err
-) -> None:
+def refresh_inventory(root: Path, *, log: Callable[[str], None] | None = say_err) -> None:
     """Regenerate database.json, README.md, doc snapshot, and db_status.
 
     The status report is a scan of the products, so the refresh reports
@@ -106,10 +104,7 @@ def refresh_inventory(
     with open(root / "unified-parameters.md", "w", encoding="utf-8", newline="\n") as _f:
         _f.write(render_documentation())
     write_status(scan_database(root, log=log))
-    log(
-        f"refreshed database.json, README.md, unified-parameters.md, db_status.* "
-        f"at {root}"
-    )
+    log(f"refreshed database.json, README.md, unified-parameters.md, db_status.* at {root}")
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:

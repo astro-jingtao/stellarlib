@@ -37,8 +37,16 @@ _BASE = "https://tlusty.oca.eu/tlusty/Tlusty2002/database"
 # The verified upstream inventory (catalog.json tar_inventory,
 # live-verified 2026-10-18). label -> (release, archive, facts).
 _OSTAR_Z = {
-    "C": 2.0, "G": 1.0, "L": 0.5, "S": 0.2, "T": 0.1,
-    "V": 1.0 / 30, "W": 0.02, "X": 0.01, "Y": 0.001, "Z": 0.0,
+    "C": 2.0,
+    "G": 1.0,
+    "L": 0.5,
+    "S": 0.2,
+    "T": 0.1,
+    "V": 1.0 / 30,
+    "W": 0.02,
+    "X": 0.01,
+    "Y": 0.001,
+    "Z": 0.0,
 }
 _BSTAR_Z = {"BC": 2.0, "BG": 1.0, "BL": 0.5, "BS": 0.2, "BT": 0.1}
 TLUSTY_TARS: dict[str, dict] = {}
@@ -80,6 +88,7 @@ def _tar_design(label: str, tar: Mapping) -> ProductDesign:
 
 class TlustyAdapter:
     """The TLUSTY family's database adapter: all 20 vispec tars."""
+
     family = "tlusty"
     channels: tuple[str, ...] = ()
 
@@ -88,15 +97,11 @@ class TlustyAdapter:
         blueprint entry: all 20 vispec tars. There is no partial form."""
         return [_tar_design(label, tar) for label, tar in TLUSTY_TARS.items()]
 
-    def expand_design(
-        self, design: ProductDesign, directory: Path
-    ) -> ProductDesign:
+    def expand_design(self, design: ProductDesign, directory: Path) -> ProductDesign:
         """Replace the phase-1 design once the product holds the upstream manifest part."""
         return design  # one tar is one part; nothing to expand
 
-    def design_of_manifest(
-        self, manifest: Mapping, directory: Path
-    ) -> ProductDesign | None:
+    def design_of_manifest(self, manifest: Mapping, directory: Path) -> ProductDesign | None:
         """The official design a manifest describes (for registered products)."""
         section = manifest.get("family_section") or {}
         mirror = section.get("mirror")
@@ -107,15 +112,17 @@ class TlustyAdapter:
             if tar["archive"] == archive:
                 design = _tar_design(label, tar)
                 if manifest.get("label") != design.label:
-                    design = dataclasses.replace(
-                        design, label=manifest["label"]
-                    )
+                    design = dataclasses.replace(design, label=manifest["label"])
                 return design
         return None
 
     def classify_part(
-        self, design: ProductDesign, part: PartDesign, directory: Path,
-        manifest: Mapping, cache: SignatureCache | None = None,
+        self,
+        design: ProductDesign,
+        part: PartDesign,
+        directory: Path,
+        manifest: Mapping,
+        cache: SignatureCache | None = None,
     ) -> PartVerdict:
         """The generic two-state classification, shared by every family."""
         return classify_part_generic(design, part, directory, manifest, cache)
@@ -131,9 +138,7 @@ class TlustyAdapter:
     ) -> Mapping:
         """Fetch one missing part over HTTP (streamed, hashed)."""
         if part.url is None:
-            raise SourceUnavailableError(
-                f"{part.name}: no fetch URL in the design"
-            )
+            raise SourceUnavailableError(f"{part.name}: no fetch URL in the design")
         return fetch_streamed_part(part, directory, session=session, log=log)
 
 

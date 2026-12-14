@@ -134,8 +134,7 @@ def read_stelib_fits(source: Any, name: str) -> NativeSpectrum:
         provenance_keys={
             "spectrum_file": name,
             "wavelength_from": (
-                "header linear WCS: value = CRVAL1 + CDELT1 * "
-                "(pixel - CRPIX1), pixel 1-based"
+                "header linear WCS: value = CRVAL1 + CDELT1 * (pixel - CRPIX1), pixel 1-based"
             ),
             "flux_convention": (
                 "absolute observed flux density at the observer "
@@ -203,18 +202,12 @@ def parse_star_table(text: str) -> list[dict]:
             "oname": _field(line, "oname") or None,
             "additional": _field(line, "add") or None,
             "cor_files": [
-                name
-                for name in (_field(line, "cfile1"), _field(line, "cfile2"))
-                if name
+                name for name in (_field(line, "cfile1"), _field(line, "cfile2")) if name
             ],
             "obs_files": [
-                name
-                for name in (_field(line, "ofile1"), _field(line, "ofile2"))
-                if name
+                name for name in (_field(line, "ofile1"), _field(line, "ofile2")) if name
             ],
-            "ra": (
-                f"{_field(line, 'rah')}h {_field(line, 'ram')}m {_field(line, 'ras')}s"
-            ),
+            "ra": (f"{_field(line, 'rah')}h {_field(line, 'ram')}m {_field(line, 'ras')}s"),
             "dec": (
                 f"{_field(line, 'de_sign')}{_field(line, 'ded')}d "
                 f"{_field(line, 'dem')}m {_field(line, 'des')}s"

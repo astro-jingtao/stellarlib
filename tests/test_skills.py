@@ -66,9 +66,9 @@ class TestWheelContainsPackageData:
             "stellarlib/skills/stellarlib/skill/references/families.md",
         ):
             assert relative in names, relative
-        skill_text = (
-            REPO_ROOT / "src/stellarlib/skills/stellarlib/skill/SKILL.md"
-        ).read_text(encoding="utf-8")
+        skill_text = (REPO_ROOT / "src/stellarlib/skills/stellarlib/skill/SKILL.md").read_text(
+            encoding="utf-8"
+        )
         assert "\nname: stellarlib\n" in skill_text
 
 

@@ -125,8 +125,7 @@ def _merge_designs(root: Path, declarations: Iterable[dict] | None) -> list[dict
             )
         if schema != DESIGN_SCHEMA:
             raise ValueError(
-                f"{path}: unknown design schema {schema!r} "
-                f"(expected {DESIGN_SCHEMA!r})"
+                f"{path}: unknown design schema {schema!r} (expected {DESIGN_SCHEMA!r})"
             )
         existing = [dict(e) for e in payload.get("blueprint", [])]
     if declarations is None:
@@ -197,9 +196,7 @@ def _expands_design(part: PartDesign, entry: dict) -> bool:
     """Whether one arrived part expands the design: an upstream manifest
     of the directory (the official bulkdl script; for rorig also the
     directory index) now enumerates every file it lists."""
-    return part.role in ("bulk_manifest", "directory_index") and (
-        "sha256" in entry
-    )
+    return part.role in ("bulk_manifest", "directory_index") and ("sha256" in entry)
 
 
 class _ManifestRecorder:
@@ -273,8 +270,7 @@ def _classify_pass(
     membership.
     """
     verdicts = [
-        adapter.classify_part(design, part, directory, manifest, cache)
-        for part in design.parts
+        adapter.classify_part(design, part, directory, manifest, cache) for part in design.parts
     ]
     bad = [v for v in verdicts if v.kind == VerdictKind.NONCONFORMING]
     if bad:
@@ -285,10 +281,7 @@ def _classify_pass(
         )
         write_manifest(directory, manifest)
         return None
-    return [
-        (design, v, p) for v, p in zip(verdicts, design.parts)
-        if v.kind == VerdictKind.MISSING
-    ]
+    return [(design, v, p) for v, p in zip(verdicts, design.parts) if v.kind == VerdictKind.MISSING]
 
 
 def _fetch_part(
@@ -300,11 +293,7 @@ def _fetch_part(
 ) -> tuple:
     """Fetch one pending part; returns (part, manifest entry)."""
     current, _verdict, part = pending_item
-    entry = dict(
-        adapter.fetch_part(
-            current, part, directory, session=session_of(), log=log
-        )
-    )
+    entry = dict(adapter.fetch_part(current, part, directory, session=session_of(), log=log))
     return part, entry
 
 
@@ -322,9 +311,7 @@ def _fetch_sequential(
     files the arrival enumerates."""
     for pending_item in pending:
         try:
-            part, entry = _fetch_part(
-                adapter, directory, log, pending_item, lambda: session
-            )
+            part, entry = _fetch_part(adapter, directory, log, pending_item, lambda: session)
         except Exception:
             # same contract as the parallel path: persist what did
             # arrive, then fail loudly
@@ -338,9 +325,7 @@ def _fetch_sequential(
 class _SessionPool:
     """Per-worker-thread fetch sessions for one parallel pass."""
 
-    def __init__(
-        self, session_factory: Callable[[], requests.Session] | None
-    ) -> None:
+    def __init__(self, session_factory: Callable[[], requests.Session] | None) -> None:
         self._factory = session_factory
         self._local = threading.local()
         self._created: list[requests.Session] = []
@@ -349,11 +334,7 @@ class _SessionPool:
         """This thread's session, created on first use."""
         own = getattr(self._local, "session", None)
         if own is None:
-            own = (
-                _new_fetch_session()
-                if self._factory is None
-                else self._factory()
-            )
+            own = _new_fetch_session() if self._factory is None else self._factory()
             self._created.append(own)
             self._local.session = own
         return own
@@ -391,8 +372,7 @@ def _fetch_parallel(
     def fetch_or_abort(pending_item: tuple) -> tuple:
         if abort.is_set():
             raise SourceUnavailableError(
-                f"{pending_item[2].name}: fetch batch aborted after an "
-                "earlier fetch failure"
+                f"{pending_item[2].name}: fetch batch aborted after an earlier fetch failure"
             )
         return _fetch_part(adapter, directory, log, pending_item, pool.session)
 
@@ -444,17 +424,13 @@ def _build_product(
     directory = root / design.family / design.collection / design.label
     directory.mkdir(parents=True, exist_ok=True)
     manifest = _product_manifest(design, directory)
-    manifest.setdefault("family_section", {}).setdefault(
-        "mirror", dict(design.facts)
-    )
+    manifest.setdefault("family_section", {}).setdefault("mirror", dict(design.facts))
     design = adapter.expand_design(design, directory)
     record = _ManifestRecorder(directory, manifest, cache)
 
     fetched_any = False
     while True:
-        pending = _classify_pass(
-            design, adapter, directory, manifest, cache=cache, log=log
-        )
+        pending = _classify_pass(design, adapter, directory, manifest, cache=cache, log=log)
         if pending is None:
             break  # left for human review: the NOTICE above says why
         if not pending:
@@ -473,8 +449,13 @@ def _build_product(
             )
         else:
             expanded = _fetch_parallel(
-                pending, workers, session_factory, adapter, directory,
-                log=log, record=record,
+                pending,
+                workers,
+                session_factory,
+                adapter,
+                directory,
+                log=log,
+                record=record,
             )
         log(
             f"fetched {record.landed} of {len(pending)} part(s) of "
@@ -505,8 +486,7 @@ def _apply_select(names: Iterable[str], patterns: list[str] | None) -> list[str]
     unmatched = [p for p in patterns if not any(fnmatch(n, p) for n in names)]
     if unmatched:
         raise ValueError(
-            f"select pattern(s) match no declared product: {unmatched}; "
-            f"declared: {names}"
+            f"select pattern(s) match no declared product: {unmatched}; declared: {names}"
         )
     return tuple(n for n in names if any(fnmatch(n, pat) for pat in patterns))
 
@@ -544,30 +524,12 @@ def _report_dry_run(
     by_name = {p.label_path: p for p in report.products}
     shown = [by_name[name] for name in chosen]
     for product in shown:
-        missing = [
-            v for v in product.verdicts if v.kind == VerdictKind.MISSING
-        ]
-        log(
-            f"{product.label_path}: {product.state} "
-            f"({len(missing)} part(s) to fetch)"
-        )
+        missing = [v for v in product.verdicts if v.kind == VerdictKind.MISSING]
+        log(f"{product.label_path}: {product.state} ({len(missing)} part(s) to fetch)")
     if patterns is not None:
-        log(
-            f"selection: {len(shown)} of {len(report.products)} "
-            "declared product(s) match select"
-        )
-    missing_parts = sum(
-        1
-        for p in shown
-        for v in p.verdicts
-        if v.kind == VerdictKind.MISSING
-    )
-    nonconforming = sum(
-        1
-        for p in shown
-        for v in p.verdicts
-        if v.kind == VerdictKind.NONCONFORMING
-    )
+        log(f"selection: {len(shown)} of {len(report.products)} declared product(s) match select")
+    missing_parts = sum(1 for p in shown for v in p.verdicts if v.kind == VerdictKind.MISSING)
+    nonconforming = sum(1 for p in shown for v in p.verdicts if v.kind == VerdictKind.NONCONFORMING)
     log(
         f"total: {len(shown)} product(s), "
         f"{missing_parts} missing part(s), "
@@ -671,9 +633,7 @@ def build_database(
     root.mkdir(parents=True, exist_ok=True)
     _write_designs(root, merged)
     hash_cache, own_cache = active_cache(root, cache)
-    report = scan_database(
-        root, cache=hash_cache if hash_cache is not None else False, log=log
-    )
+    report = scan_database(root, cache=hash_cache if hash_cache is not None else False, log=log)
 
     session = opts.session
     own_session = False
@@ -683,17 +643,19 @@ def build_database(
         session = _new_fetch_session()
         own_session = True
     try:
-        chosen = _apply_select(
-            [p.label_path for p in report.products], patterns
-        )
+        chosen = _apply_select([p.label_path for p in report.products], patterns)
         by_name = {p.label_path: p for p in report.products}
         for name in chosen:
             product = by_name[name]
             adapter = ADAPTERS[product.design.family]
             _build_product(
-                product.design, adapter, root,
-                session=session, log=log,
-                workers=opts.workers, session_factory=opts.session_factory,
+                product.design,
+                adapter,
+                root,
+                session=session,
+                log=log,
+                workers=opts.workers,
+                session_factory=opts.session_factory,
                 cache=hash_cache,
             )
 
@@ -746,8 +708,7 @@ class VerifyReport:
                     "backfilled": v.backfilled,
                     "missing": v.missing,
                     "nonconforming": [
-                        {"part": name, "reason": reason}
-                        for name, reason in v.nonconforming
+                        {"part": name, "reason": reason} for name, reason in v.nonconforming
                     ],
                 }
                 for v in self.products
@@ -783,11 +744,7 @@ def _verify_part(
         return _PartOutcome(part, "missing", None, None, None, False)
     expected = (recorded or {}).get("sha256")
     size_expected = (recorded or {}).get("size_bytes")
-    if (
-        expected is not None
-        and size_expected is not None
-        and st.st_size != size_expected
-    ):
+    if expected is not None and size_expected is not None and st.st_size != size_expected:
         # identical bytes cannot have different sizes: the verdict on its
         # own, nothing a full read could clear
         return _PartOutcome(
@@ -1032,9 +989,7 @@ def verify_database(
     verifications: list[ProductVerification] = []
     for name, design, adapter, present in planned:
         log(f"verify {name} ({len(design.parts)} designed part(s))")
-        verification = _verify_product(
-            design, adapter, root, cache=hash_cache, workers=workers
-        )
+        verification = _verify_product(design, adapter, root, cache=hash_cache, workers=workers)
         verifications.append(verification)
         _log_product_verification(name, verification, log)
         if present:
@@ -1106,11 +1061,7 @@ def _local_placement(
     if family in ("miles", "stelib"):
         return "library", _release_of(family, "library")
     if family == "basel":
-        keys = {
-            _BASEL_ARCHIVE_KEY[p.name]
-            for p in path_list
-            if p.name in _BASEL_ARCHIVE_KEY
-        }
+        keys = {_BASEL_ARCHIVE_KEY[p.name] for p in path_list if p.name in _BASEL_ARCHIVE_KEY}
         if len(keys) != 1:
             raise ValueError(
                 "one basel product holds one published file (a version "
@@ -1178,9 +1129,7 @@ def register_local_product(
         if not p.is_file():
             raise FileNotFoundError(p)
         if not recognized(p):
-            raise ValueError(
-                f"{p}: not recognized as a {family} source file"
-            )
+            raise ValueError(f"{p}: not recognized as a {family} source file")
 
     target_dir = root / family / collection / label
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -1190,9 +1139,7 @@ def register_local_product(
         f"hashing {len(path_list)} file(s) ({total_bytes:,} bytes) to register "
         f"{family}/{collection}/{label}"
     )
-    progress = Progress(
-        log, "hashed", "files", total=len(path_list), total_bytes=total_bytes
-    )
+    progress = Progress(log, "hashed", "files", total=len(path_list), total_bytes=total_bytes)
     parts: dict[str, dict] = {}
     for src in path_list:
         before = progress.size
@@ -1246,9 +1193,7 @@ def _bosz_collection(files: list[Path]) -> str:
         facts = parse_bosz_filename(p.name)
         resolutions.add(facts["resolution"])
     if len(resolutions) != 1:
-        raise ValueError(
-            f"one product holds one resolution; found {sorted(resolutions)}"
-        )
+        raise ValueError(f"one product holds one resolution; found {sorted(resolutions)}")
     return f"r{resolutions.pop()}"
 
 

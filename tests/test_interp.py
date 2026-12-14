@@ -141,9 +141,7 @@ class TestCornerWeightsContract:
         # corner order (dt, dg) = (0,0), (0,1), (1,0), (1,1)
         teffs = np.array([15000.0, 16000.0, 17000.0])
         loggs = np.array([3.0, 3.25, 3.5])
-        idx, w, _ = corner_weights(
-            {"teff": teffs, "logg": loggs}, teff=15500.0, logg=3.375
-        )
+        idx, w, _ = corner_weights({"teff": teffs, "logg": loggs}, teff=15500.0, logg=3.375)
         assert idx.shape == (1, 4)
         np.testing.assert_allclose(w[0], np.full(4, 0.25))
         # cell (0, 1): corners (0,1), (0,2), (1,1), (1,2)
@@ -151,18 +149,14 @@ class TestCornerWeightsContract:
 
     def test_axis_validation(self):
         with pytest.raises(ValueError, match="strictly increasing"):
-            corner_weights(
-                {"a": [1.0, 3.0, 2.0], "b": [0.0, 1.0]}, a=1.5, b=0.5
-            )
+            corner_weights({"a": [1.0, 3.0, 2.0], "b": [0.0, 1.0]}, a=1.5, b=0.5)
         with pytest.raises(ValueError, match="non-empty"):
             corner_weights({"a": [], "b": [0.0, 1.0]}, a=1.0, b=0.5)
 
     def test_degenerate_axis_interpolates_the_remaining_axes(self):
         # a single-value axis (the Teff-ladder case) pins both corner
         # digits on its one value; the other axes interpolate normally
-        idx, w, _ = corner_weights(
-            {"a": [2.0, 4.0], "b": [7.0]}, a=3.0, b=7.0
-        )
+        idx, w, _ = corner_weights({"a": [2.0, 4.0], "b": [7.0]}, a=3.0, b=7.0)
         assert idx.shape == (1, 4)
         np.testing.assert_allclose(w[0], [0.5, 0.0, 0.5, 0.0])
         np.testing.assert_array_equal(idx[0], [0, 0, 1, 1])
@@ -176,9 +170,7 @@ class TestVoronoiNearest:
     def test_nearest_node_wins(self):
         axes = {"teff": [3500.0, 3750.0, 4000.0], "logg": [1.0, 1.5, 2.0]}
         keys = [(3500.0, 1.0), (3500.0, 1.5), (3750.0, 1.0), (4000.0, 2.0)]
-        indices, distances, scales = voronoi_nearest(
-            axes, keys, [(3510.0, 1.05), (3980.0, 1.9)]
-        )
+        indices, distances, scales = voronoi_nearest(axes, keys, [(3510.0, 1.05), (3980.0, 1.9)])
         assert list(indices) == [0, 3]
         assert distances.shape == (2,)
         assert scales["teff"] == 250.0

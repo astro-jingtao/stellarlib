@@ -24,9 +24,7 @@ def _native(**overrides) -> NativeSpectrum:
 
 def _specs(**overrides) -> dict:
     base = {
-        "wavelength": FieldSpec(
-            name="wavelength", native_name="wavelength", unit="Angstrom"
-        ),
+        "wavelength": FieldSpec(name="wavelength", native_name="wavelength", unit="Angstrom"),
         "wavelength_um": FieldSpec(
             name="wavelength_um",
             native_name="wavelength",
@@ -81,21 +79,15 @@ class TestTransformations:
     def test_fnu_to_flambda_bridge(self):
         # f_nu [per Hz] -> f_lambda [per Angstrom], wavelength in nm:
         # f_lambda = f_nu * c / lambda^2 / 10 at the native grid
-        nm_native = NativeSpectrum(
-            wavelength=np.array([100.0, 200.0]), flux=np.array([1.0, 1.0])
-        )
+        nm_native = NativeSpectrum(wavelength=np.array([100.0, 200.0]), flux=np.array([1.0, 1.0]))
         c_nm = 2.99792458e17
         expected = 1.0 * c_nm / np.array([100.0, 200.0]) ** 2 / 10.0
         np.testing.assert_allclose(
-            TRANSFORMATIONS["x * c / lambda_nm^2 / 10"](
-                np.array([1.0, 1.0]), nm_native
-            ),
+            TRANSFORMATIONS["x * c / lambda_nm^2 / 10"](np.array([1.0, 1.0]), nm_native),
             expected,
         )
         np.testing.assert_allclose(
-            TRANSFORMATIONS["4 pi * x * c / lambda_nm^2 / 10"](
-                np.array([1.0, 1.0]), nm_native
-            ),
+            TRANSFORMATIONS["4 pi * x * c / lambda_nm^2 / 10"](np.array([1.0, 1.0]), nm_native),
             4.0 * np.pi * expected,
         )
         blind = NativeSpectrum(wavelength=None, flux=np.array([1.0]))
@@ -107,18 +99,12 @@ class TestUnifiedView:
     def test_native_fields_returned_verbatim(self):
         view = UnifiedView(_native(), _specs())
         np.testing.assert_array_equal(view["eddington_flux"], [1, 2, 3, 4, 5, 6])
-        np.testing.assert_array_equal(
-            view["wavelength"], np.linspace(1000.0, 2000.0, 6)
-        )
+        np.testing.assert_array_equal(view["wavelength"], np.linspace(1000.0, 2000.0, 6))
 
     def test_transformed_fields_computed(self):
         view = UnifiedView(_native(), _specs())
-        np.testing.assert_allclose(
-            view["surface_flux"], 4.0 * np.pi * np.array([1, 2, 3, 4, 5, 6])
-        )
-        np.testing.assert_allclose(
-            view["wavelength_um"], np.linspace(1000.0, 2000.0, 6) * 1e-4
-        )
+        np.testing.assert_allclose(view["surface_flux"], 4.0 * np.pi * np.array([1, 2, 3, 4, 5, 6]))
+        np.testing.assert_allclose(view["wavelength_um"], np.linspace(1000.0, 2000.0, 6) * 1e-4)
 
     def test_file_metadata_constant(self):
         specs = _specs(
@@ -133,9 +119,7 @@ class TestUnifiedView:
         assert view["teff"] == 5000.0
 
     def test_missing_field_raises(self):
-        specs = _specs(
-            continuum=FieldSpec(name="continuum", origin=FieldOrigin.MISSING)
-        )
+        specs = _specs(continuum=FieldSpec(name="continuum", origin=FieldOrigin.MISSING))
         view = UnifiedView(_native(), specs)
         with pytest.raises(KeyError, match="not available"):
             view["continuum"]
@@ -177,8 +161,6 @@ class TestToTable:
         )
 
     def test_missing_fields_are_skipped(self):
-        specs = _specs(
-            continuum=FieldSpec(name="continuum", origin=FieldOrigin.MISSING)
-        )
+        specs = _specs(continuum=FieldSpec(name="continuum", origin=FieldOrigin.MISSING))
         view = UnifiedView(_native(), specs)
         assert "continuum" not in view.to_table().colnames

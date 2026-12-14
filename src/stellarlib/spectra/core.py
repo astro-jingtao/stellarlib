@@ -100,8 +100,7 @@ class ParameterSpec:
             present = getattr(self, attr)
             if present is None or present == () or present == "":
                 raise ValueError(
-                    f"role={self.role.value} requires {attr!r} on parameter "
-                    f"{self.name!r}"
+                    f"role={self.role.value} requires {attr!r} on parameter {self.name!r}"
                 )
         if self.values is not None and not isinstance(self.values, tuple):
             object.__setattr__(self, "values", tuple(self.values))
@@ -160,9 +159,7 @@ class FieldSpec:
         if not isinstance(self.origin, FieldOrigin):
             raise TypeError(f"origin must be a FieldOrigin, got {self.origin!r}")
         if self.origin is FieldOrigin.NATIVE and self.native_name is None:
-            raise ValueError(
-                f"field {self.name!r} with origin=native must declare native_name"
-            )
+            raise ValueError(f"field {self.name!r} with origin=native must declare native_name")
         if self.origin is FieldOrigin.TRANSFORMED_NATIVE and (
             self.native_name is None or self.transformation is None
         ):
@@ -171,9 +168,7 @@ class FieldSpec:
                 "declare native_name and transformation"
             )
         if self.origin is FieldOrigin.DERIVED and self.transformation is None:
-            raise ValueError(
-                f"field {self.name!r} with origin=derived must declare transformation"
-            )
+            raise ValueError(f"field {self.name!r} with origin=derived must declare transformation")
         if self.origin is FieldOrigin.FILE_METADATA and self.native_name is None:
             raise ValueError(
                 f"field {self.name!r} with origin=file_metadata must declare "
