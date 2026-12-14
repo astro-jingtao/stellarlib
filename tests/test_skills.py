@@ -27,7 +27,7 @@ class TestWheelContainsPackageData:
         # declaration pass unnoticed
         source = tmp_path / "src-copy"
         source.mkdir()
-        for name in ("pyproject.toml", "README.md"):
+        for name in ("pyproject.toml", "README.md", "LICENSE"):
             shutil.copy(REPO_ROOT / name, source / name)
         shutil.copytree(
             REPO_ROOT / "src",
@@ -54,7 +54,9 @@ class TestWheelContainsPackageData:
         )
         if result.returncode != 0:
             pytest.fail(f"wheel build failed:\n{result.stderr}")
-        (wheel,) = wheel_dir.glob("stellarlib-*.whl")
+        wheels = list(wheel_dir.glob("*.whl"))
+        assert len(wheels) == 1, f"expected 1 wheel, got {wheels}\n{result.stdout}\n{result.stderr}"
+        wheel = wheels[0]
         with zipfile.ZipFile(wheel) as zf:
             names = set(zf.namelist())
         for src_json in sorted((REPO_ROOT / "src" / "stellarlib").rglob("*.json")):
