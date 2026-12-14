@@ -24,6 +24,7 @@ import requests
 
 import stellarlib.database.build as build_mod
 from stellarlib.database.build import (
+    FetchOptions,
     build_database,
     register_local_product,
     verify_database,
@@ -532,10 +533,7 @@ class TestSignatureCache:
     within-machine move or alias keeps it valid."""
 
     def _built_db(self, tmp_path):
-        build_database(
-            tmp_path, declarations=[{"family": "bosz"}],
-            session=_mirror_session(),
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=_mirror_session()))
 
     def _count_reads(self, monkeypatch):
 
@@ -705,9 +703,7 @@ class TestBuild:
 
     def test_fetches_script_expands_and_completes(self, tmp_path):
         session = _mirror_session()
-        db = build_database(
-            tmp_path, declarations=[{"family": "bosz"}], session=session
-        )
+        db = build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=session))
         # the blueprint was written whole
         design = json.loads(
             (tmp_path / "design.json").read_text(encoding="utf-8")
@@ -769,9 +765,7 @@ class TestBuild:
                 },
             }
         )
-        build_database(
-            tmp_path, declarations=[{"family": "bosz"}], session=session
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=session))
         directory = tmp_path / "bosz" / "rorig" / "m+0.00"
         manifest = read_manifest(directory)
         # the directory index itself arrived and is checksum-recorded
@@ -802,9 +796,9 @@ class TestBuild:
 
     def test_second_build_keeps_verified(self, tmp_path):
         session = _mirror_session()
-        build_database(tmp_path, declarations=[{"family": "bosz"}], session=session)
+        build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=session))
         session2 = _mirror_session()
-        build_database(tmp_path, session=session2)
+        build_database(tmp_path, fetch=FetchOptions(session=session2))
         assert SCRIPT_URL not in session2.calls
         for name in SOLAR_NAMES:
             assert f"{_MAST}/r500/m+0.00/{name}" not in session2.calls
@@ -821,9 +815,7 @@ class TestBuild:
                 },
             }
         )
-        build_database(
-            tmp_path, declarations=[{"family": "bosz"}], session=broken
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=broken))
         missing_name = SOLAR_NAMES[3]
         directory = tmp_path / "bosz" / "r500" / "m+0.00"
         manifest = read_manifest(directory)
@@ -846,7 +838,7 @@ class TestBuild:
         )
         # a rebuild retries the failed part — a 404 says nothing about
         # whether the upstream will serve it tomorrow
-        build_database(tmp_path, session=_mirror_session())
+        build_database(tmp_path, fetch=FetchOptions(session=_mirror_session()))
         manifest = read_manifest(directory)
         assert (
             manifest["parts"][missing_name]["sha256"]
@@ -858,12 +850,7 @@ class TestBuild:
 class TestBuildSelect:
     def test_select_limits_one_round_to_whole_products(self, tmp_path):
         session = _mirror_session()
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            session=session,
-            select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"],
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"], fetch=FetchOptions(session=session))
         # the selected products were built (r500 m+0.00 + the wave
         # product's r500 file; the other six wave files 404 by design
         # of the fake upstream)
@@ -880,7 +867,7 @@ class TestBuildSelect:
         # a later unrestricted run completes the rest (retry semantics
         # unchanged by rounds)
         session2 = _mirror_session()
-        build_database(tmp_path, session=session2)
+        build_database(tmp_path, fetch=FetchOptions(session=session2))
         other = read_manifest(tmp_path / "bosz" / "r500" / "m+0.25")
         other_script = "hlsp_bosz_bosz2024_sim_r500_m+0.25_v1_bulkdl.sh"
         assert other["parts"][other_script]["http_status"] == 404
@@ -967,13 +954,7 @@ class TestParallelFetch:
             mapping[f"{_MAST}/r500/m+0.00/{name}"] = (DATA / name).read_bytes()
         mapping[WAVE_URL] = (DATA / WAVE_NAME).read_bytes()
         factory, _calls = self._factory(mapping)
-        db = build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"],
-            workers=3,
-            session_factory=factory,
-        )
+        db = build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"], fetch=FetchOptions(workers=3, session_factory=factory))
         directory = tmp_path / "bosz" / "r500" / "m+0.00"
         manifest = read_manifest(directory)
         assert len(manifest["parts"]) == 1 + len(SOLAR_NAMES)
@@ -1006,13 +987,7 @@ class TestParallelFetch:
             },
         }
         factory, _calls = self._factory(mapping)
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/rorig/m+0.00"],
-            workers=2,
-            session_factory=factory,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/rorig/m+0.00"], fetch=FetchOptions(workers=2, session_factory=factory))
         directory = tmp_path / "bosz" / "rorig" / "m+0.00"
         manifest = read_manifest(directory)
         assert (
@@ -1038,13 +1013,7 @@ class TestParallelFetch:
             mapping[f"{_MAST}/r500/m+0.00/{name}"] = (DATA / name).read_bytes()
         factory, calls = self._factory(mapping, broken=broken_urls)
         with pytest.raises(Exception, match="simulated transport failure"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                select=["bosz/r500/m+0.00"],
-                workers=4,
-                session_factory=factory,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(workers=4, session_factory=factory))
         directory = tmp_path / "bosz" / "r500" / "m+0.00"
         for name in good:
             assert (directory / name).is_file()
@@ -1084,13 +1053,7 @@ class TestParallelFetch:
             )
 
         with pytest.raises(Exception, match="simulated transport failure"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                select=["bosz/r500/m+0.00"],
-                workers=2,
-                session_factory=make,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(workers=2, session_factory=make))
         # the slow fetch was provably inside get() before the failure
         # struck, and did complete afterwards (drain, not abandon)
         assert order.index(("enter", slow)) < order.index(("fail", broken))
@@ -1109,36 +1072,22 @@ class TestParallelFetch:
         mapping = {SCRIPT_URL: _bulkdl_text(SOLAR_NAMES[:1])}
         for name in SOLAR_NAMES[:1]:
             mapping[f"{_MAST}/r500/m+0.00/{name}"] = (DATA / name).read_bytes()
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=FakeSession(mapping),
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(session=FakeSession(mapping)))
         manifest = read_manifest(tmp_path / "bosz" / "r500" / "m+0.00")
         assert len(manifest["parts"]) == 2
 
     def test_session_with_workers_refused(self, tmp_path):
         with pytest.raises(ValueError, match="session_factory"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                session=_mirror_session(),
-                workers=2,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session=_mirror_session(), workers=2))
 
     def test_session_factory_without_workers_refused(self, tmp_path):
         factory, _calls = self._factory({SCRIPT_URL: b""})
         with pytest.raises(ValueError, match="session_factory"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                session_factory=factory,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], fetch=FetchOptions(session_factory=factory))
 
     def test_workers_must_be_positive(self, tmp_path):
         with pytest.raises(ValueError, match="workers"):
-            build_database(tmp_path, workers=0)
+            build_database(tmp_path, fetch=FetchOptions(workers=0))
 
     def test_select_dry_run_reports_the_subset(self, tmp_path, capsys):
         build_database(
@@ -1179,13 +1128,7 @@ class TestManifestFlushDuringFetch:
             mapping[f"{_MAST}/r500/m+0.00/{name}"] = (DATA / name).read_bytes()
         factory = self._raising_factory(mapping, broken_urls)
         with pytest.raises(Exception, match="simulated transport failure"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                select=["bosz/r500/m+0.00"],
-                workers=4,
-                session_factory=factory,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(workers=4, session_factory=factory))
         manifest = read_manifest(tmp_path / "bosz" / "r500" / "m+0.00")
         assert SCRIPT_NAME in manifest["parts"]
         for name in good:
@@ -1204,12 +1147,7 @@ class TestManifestFlushDuringFetch:
             [],
         )
         with pytest.raises(Exception, match="simulated transport failure"):
-            build_database(
-                tmp_path,
-                declarations=[{"family": "bosz"}],
-                select=["bosz/r500/m+0.00"],
-                session=session,
-            )
+            build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(session=session))
         manifest = read_manifest(tmp_path / "bosz" / "r500" / "m+0.00")
         assert SCRIPT_NAME in manifest["parts"]
         for name in good:
@@ -1238,12 +1176,7 @@ class TestManifestFlushDuringFetch:
         mapping = {SCRIPT_URL: _bulkdl_text(SOLAR_NAMES[:3])}
         for name in SOLAR_NAMES[:3]:
             mapping[f"{_MAST}/r500/m+0.00/{name}"] = (DATA / name).read_bytes()
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=_ProbeSession(mapping),
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(session=_ProbeSession(mapping)))
         assert probed  # the probe actually fired
 
 
@@ -1253,12 +1186,7 @@ class TestVerifyDatabase:
     transport-failed fetch pass leaves), and never fetch."""
 
     def _mirror_built(self, tmp_path) -> Path:
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            session=_mirror_session(),
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], log=None, fetch=FetchOptions(session=_mirror_session()))
         return tmp_path / "bosz" / "r500" / "m+0.00"
 
     @staticmethod
@@ -1356,13 +1284,7 @@ class TestVerifyDatabase:
 
     def test_absent_products_and_select_discipline(self, tmp_path):
         # a selected build leaves the other products without directories
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            session=_mirror_session(),
-            select=["bosz/r500/m+0.00"],
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_mirror_session()))
         report = verify_database(tmp_path, log=None)
         states = {v.label_path: v.state for v in report.products}
         assert len(states) == 113
@@ -1427,13 +1349,7 @@ class TestVerifyDatabase:
             verify_database(tmp_path, log=None)
 
     def test_product_directory_without_manifest_fails_loudly(self, tmp_path):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            session=_mirror_session(),
-            select=["bosz/r500/m+0.00"],
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_mirror_session()))
         (tmp_path / "bosz" / "r500" / "m+0.25").mkdir(parents=True)
         with pytest.raises(FileNotFoundError):
             verify_database(tmp_path, log=None)
@@ -1551,12 +1467,7 @@ class TestMilesBlueprint:
         )
 
     def test_build_completes_the_one_product(self, tmp_path):
-        db = build_database(
-            tmp_path,
-            declarations=[{"family": "miles"}],
-            session=self._session(),
-            log=None,
-        )
+        db = build_database(tmp_path, declarations=[{"family": "miles"}], log=None, fetch=FetchOptions(session=self._session()))
         manifest = read_manifest(tmp_path / "miles" / "library" / "all")
         assert manifest["release"] == "2011"
         assert manifest["format"] == "miles_fits"
@@ -1586,12 +1497,7 @@ class TestMilesBlueprint:
         assert len(miles) == 3
 
     def test_verify_database_passes_over_the_product(self, tmp_path):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "miles"}],
-            session=self._session(),
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "miles"}], log=None, fetch=FetchOptions(session=self._session()))
         report = verify_database(tmp_path, log=None)
         (v,) = report.products
         assert v.label_path == "miles/library/all"
@@ -1631,9 +1537,7 @@ class TestTlustyBlueprint:
                 ).read_bytes(),
             }
         )
-        db = build_database(
-            tmp_path, declarations=[{"family": "tlusty"}], session=session
-        )
+        db = build_database(tmp_path, declarations=[{"family": "tlusty"}], fetch=FetchOptions(session=session))
         manifest = read_manifest(tmp_path / "tlusty" / "OSTAR2002" / "G")
         assert list(manifest["parts"]) == ["Gvispec.tar"]
         assert (
@@ -1694,12 +1598,7 @@ class TestDatabaseOpen:
         # (a bogus pin is a loud error, never silently replaced by
         # discovery)
 
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"],
-            session=_mirror_session(),
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00", "bosz/wavelength_grids/*"], fetch=FetchOptions(session=_mirror_session()))
         spectra = BoszSpectra.construct(
             database=tmp_path, collection="r500", label="m+0.00"
         )
@@ -1715,13 +1614,7 @@ class TestDatabaseOpen:
 
 class TestDatabaseReportingAndCacheBypass:
     def test_scan_reports_progress_and_summary(self, tmp_path, monkeypatch):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=_mirror_session(),
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_mirror_session()))
         monkeypatch.setattr("stellarlib.progress.PROGRESS_EVERY", 0.0)
         lines: list[str] = []
         report = scan_database(tmp_path, cache=False, log=lines.append)
@@ -1735,13 +1628,7 @@ class TestDatabaseReportingAndCacheBypass:
         assert "totals: complete 1, incomplete 112" in summary
 
     def test_cache_false_reads_every_file_on_scan_and_verify(self, tmp_path):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=_mirror_session(),
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_mirror_session()))
         # corrupt a file in place preserving size and mtime: cache hits it, cache=False catches it
         part = tmp_path / "bosz" / "r500" / "m+0.00" / SOLAR_NAMES[0]
         st = part.stat()
@@ -1763,22 +1650,34 @@ class TestDatabaseReportingAndCacheBypass:
         )
         assert len(verified.products[0].nonconforming) == 1
 
-        with pytest.raises(ValueError, match="cannot be combined"):
-            scan_database(
+        dry_lines: list[str] = []
+        build_database(
+            tmp_path,
+            select=["bosz/r500/m+0.00"],
+            dry_run=True,
+            cache=False,
+            log=dry_lines.append,
+        )
+        assert any("1 nonconforming" in line for line in dry_lines)
+
+    def test_declaration_rejects_unknown_keys_and_unexpected_source(self, tmp_path):
+        with pytest.raises(ValueError, match="unexpected key"):
+            build_database(
                 tmp_path,
-                signature_cache=SignatureCache(tmp_path, writable=False),
-                cache=False,
+                declarations=[{"family": "bosz", "source": "adac"}],
+                dry_run=True,
+                log=None,
+            )
+        with pytest.raises(ValueError, match="unexpected key"):
+            build_database(
+                tmp_path,
+                declarations=[{"family": "miles", "extra": 1}],
+                dry_run=True,
                 log=None,
             )
 
     def test_log_none_silences_all_database_entry_points(self, tmp_path, capsys):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=_mirror_session(),
-            log=None,
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_mirror_session()))
         build_database(tmp_path, dry_run=True, log=None)
         scan_database(tmp_path, log=None)
         verify_database(tmp_path, select=["bosz/r500/m+0.00"], log=None)
@@ -1794,12 +1693,7 @@ class TestDatabaseReportingAndCacheBypass:
         assert (captured.out, captured.err) == ("", "")
 
     def test_default_log_routes_database_reporting_to_stderr(self, tmp_path, capsys):
-        build_database(
-            tmp_path,
-            declarations=[{"family": "bosz"}],
-            select=["bosz/r500/m+0.00"],
-            session=_mirror_session(),
-        )
+        build_database(tmp_path, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], fetch=FetchOptions(session=_mirror_session()))
         verify_database(tmp_path, select=["bosz/r500/m+0.00"])
         captured = capsys.readouterr()
         assert captured.out == ""

@@ -103,7 +103,7 @@ stellarlib.build_database("my-db", dry_run=True,
 Always `dry_run` first. The blueprint declares the family's COMPLETE
 upstream surface; a plain run without `select=` starts mirroring
 everything declared (BOSZ alone is ~13 TB — pass `select=` glob
-patterns to fetch whole products one round at a time). `workers=N`
+patterns to fetch whole products one round at a time). `fetch=FetchOptions(workers=N)`
 parallelizes one fetch pass; per-part semantics are identical. A family
 with more than one fetch channel takes `source=` in its declaration
 (STELIB: `"cds"`, the canonical default, or `"adac"`, the verified

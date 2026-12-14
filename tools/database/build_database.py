@@ -24,6 +24,7 @@ from pathlib import Path
 import sys
 
 import stellarlib
+from stellarlib.database.build import FetchOptions
 from stellarlib.database.scan import ADAPTERS
 from stellarlib.progress import say_err
 
@@ -80,6 +81,11 @@ def main(argv: list[str] | None = None) -> int:
         help="report the plan (missing and nonconforming parts) and touch nothing",
     )
     parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="bypass the quick-signature cache and read every present file",
+    )
+    parser.add_argument(
         "--quiet",
         action="store_true",
         help="do not report progress and narration (errors are still printed)",
@@ -103,7 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             declarations=declarations,
             dry_run=args.dry_run,
             select=args.select,
-            workers=args.workers,
+            fetch=FetchOptions(workers=args.workers),
+            cache=not args.no_cache,
             log=None if args.quiet else say_err,
         )
     except (NotADirectoryError, ValueError) as exc:

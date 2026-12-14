@@ -172,7 +172,7 @@ def export_database(
             f"checksums must be 'recorded' or 'all'; got {checksums!r}"
         )
     report = scan_database(
-        root, signature_cache=SignatureCache(root, writable=False), log=log
+        root, cache=SignatureCache(root, writable=False), log=log
     )
     present = [p for p in report.products if p.directory is not None]
     selected = _apply_select(

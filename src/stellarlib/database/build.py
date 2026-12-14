@@ -60,7 +60,7 @@ from stellarlib.database.scan import (
     enumerate_designs,
     scan_database,
 )
-from stellarlib.database.signature_cache import SignatureCache
+from stellarlib.database.signature_cache import SignatureCache, active_cache
 from stellarlib.exceptions import SourceUnavailableError
 from stellarlib.integrity import sha256_file
 from stellarlib.models.basel.design import BASEL_FILES
@@ -78,6 +78,7 @@ from stellarlib.registry import references
 
 __all__ = [
     "DESIGN_SCHEMA",
+    "FetchOptions",
     "ProductVerification",
     "VerifyReport",
     "build_database",
@@ -86,6 +87,15 @@ __all__ = [
 ]
 
 DESIGN_SCHEMA = "stellarlib-design/2"
+
+
+@dataclasses.dataclass(frozen=True)
+class FetchOptions:
+    """Transport and concurrency options for a database build pass."""
+
+    workers: int = 1
+    session: requests.Session | None = None
+    session_factory: Callable[[], requests.Session] | None = None
 
 
 def _new_fetch_session() -> requests.Session:
@@ -570,12 +580,11 @@ def build_database(
     database: str | Path,
     *,
     declarations: Iterable[dict] | None = None,
-    session: requests.Session | None = None,
     dry_run: bool = False,
     select: Iterable[str] | None = None,
+    fetch: FetchOptions | None = None,
+    cache: bool | SignatureCache = True,
     log: Callable[[str], None] | None = say_err,
-    workers: int = 1,
-    session_factory: Callable[[], requests.Session] | None = None,
 ) -> Database | None:
     """Build (or complete) a local database against its blueprint.
 
@@ -590,32 +599,23 @@ def build_database(
     nonconforming on its own; a matching size still pays the sha256
     comparison, served from the database's quick-signature cache
     (``signature_cache.json``; unchanged files cost one stat — see
-    :mod:`stellarlib.database.signature_cache`, also for the
-    delete-to-re-verify rule). Products with nonconforming parts are
-    skipped with a notice, never patched. ``dry_run=True`` reports the
-    plan and touches nothing.
+    :mod:`stellarlib.database.signature_cache`). ``cache=False``
+    bypasses the cache and reads every file; passing a
+    :class:`SignatureCache` instance reuses it. Products with
+    nonconforming parts are skipped with a notice, never patched.
+    ``dry_run=True`` reports the plan and touches nothing.
 
     ``select`` restricts what this one run fetches — a list of glob
     patterns matched against product paths (``"family/collection/
     label"``, e.g. ``"bosz/rorig/*"``, ``"tlusty/OSTAR2002/G"``). The
     blueprint is untouched: unselected products keep their state and a
-    later run without ``select`` completes them. Fetch order is the
-    builder's concern, never a design axis — ``select`` only chooses
-    which whole products this round works on.
+    later run without ``select`` completes them.
 
-    ``workers`` bounds the parallelism of one product's fetch pass
-    (default 1 = strictly sequential): with ``workers > 1`` the pending
-    parts of one pass are fetched by that many worker threads, each
-    holding its own session (created by ``session_factory``, or a plain
-    ``requests.Session`` with the builder user agent when omitted).
-    Per-part semantics are identical either way: every part is fetched
-    whole or not at all (atomic tmp+replace, so an interrupted batch
-    leaves no partial files), its manifest entry is recorded on arrival,
-    a 404 stays a recorded failed fetch, and a transport error fails the
-    run loudly after the in-flight batch drains — the next build resumes
-    exactly where this one stopped. ``session`` (a single session) is
-    the sequential path's injection point and cannot be combined with
-    ``workers > 1``.
+    ``fetch`` (:class:`FetchOptions`) configures transport and
+    concurrency: ``workers`` bounds the parallelism of one product's
+    fetch pass (default 1 = strictly sequential), ``session`` injects a
+    single session for the sequential path, and ``session_factory``
+    creates per-worker sessions when ``workers > 1``.
 
     ``log`` receives one line per report — the plan of a dry run, every
     NOTICE, and the start, periodic progress, and end of each scan and
@@ -623,7 +623,8 @@ def build_database(
     """
     log = reporter(log)
     root = Path(database)
-    _check_fetch_mode(session, session_factory, workers)
+    opts = fetch or FetchOptions()
+    _check_fetch_mode(opts.session, opts.session_factory, opts.workers)
     merged = _merge_designs(root, declarations)
     if not merged:
         raise ValueError(
@@ -636,10 +637,13 @@ def build_database(
 
     if dry_run:
         root.mkdir(parents=True, exist_ok=True)
+        dry_cache: bool | SignatureCache = (
+            SignatureCache(root, writable=False) if cache is True else cache
+        )
         report = scan_database(
             root,
             declarations=list(declarations or []),
-            signature_cache=SignatureCache(root, writable=False),
+            cache=dry_cache,
             log=log,
         )
         _report_dry_run(report, patterns, log)
@@ -647,9 +651,12 @@ def build_database(
 
     root.mkdir(parents=True, exist_ok=True)
     _write_designs(root, merged)
-    hash_cache = SignatureCache(root)
-    report = scan_database(root, signature_cache=hash_cache, log=log)
+    hash_cache, own_cache = active_cache(root, cache)
+    report = scan_database(
+        root, cache=hash_cache if hash_cache is not None else False, log=log
+    )
 
+    session = opts.session
     own_session = False
     if session is None:
         # one session reused across the whole sequential build: a
@@ -667,12 +674,13 @@ def build_database(
             _build_product(
                 product.design, adapter, root,
                 session=session, log=log,
-                workers=workers, session_factory=session_factory,
+                workers=opts.workers, session_factory=opts.session_factory,
                 cache=hash_cache,
             )
 
         refresh_inventory(root, log=log)
-        hash_cache.save_if_dirty()
+        if own_cache and hash_cache is not None:
+            hash_cache.save_if_dirty()
         return open_database(root)
     finally:
         if own_session:
@@ -934,7 +942,7 @@ def verify_database(
     select: Iterable[str] | None = None,
     workers: int = 1,
     *,
-    cache: bool = True,
+    cache: bool | SignatureCache = True,
     log: Callable[[str], None] | None = say_err,
 ) -> VerifyReport:
     """One full-integrity pass over a database, against its blueprint.
@@ -985,7 +993,7 @@ def verify_database(
         raise ValueError("select must not be an empty list")
 
     planned = _plan_verifications(root, enumerate_designs(root), patterns)
-    hash_cache = SignatureCache(root) if cache else None
+    hash_cache, _ = active_cache(root, cache)
     progress = Progress(log, "verified", "parts", total=sum(len(d.parts) for _, d, _, _ in planned))
     verifications: list[ProductVerification] = []
     for name, design, adapter, present in planned:

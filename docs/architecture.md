@@ -188,7 +188,7 @@ serving URL recorded in the manifest. The **Scanner** judges every part (`ok` /
 fetches only what is missing and never completes a product that holds
 nonconforming parts (a checksum proves integrity, not design
 membership). A fetch pass may run with bounded parallelism
-(`build_database(workers=N)`) — a speed axis only: per-part atomicity,
+(`build_database(fetch=FetchOptions(workers=N))`) — a speed axis only: per-part atomicity,
 manifest recording, and resume semantics are identical. The **Transfer** (`database/transfer/`) moves products between
 databases: `export_database` writes the plan, and `merge_database`
 imports a source database — or any partial copy of one — adding only

@@ -162,7 +162,8 @@ stellarlib.build_database("my-db",
 Large mirror rounds fetch faster with bounded per-pass parallelism — a speed axis only; per-part semantics, the two-state scan, and resume behavior are identical. A BOSZ product is one (broadening, metallicity) directory, so a single metallicity is exactly one product per broadening — `select=["bosz/r500/m+0.00"]` fetches only the solar-metallicity r500 mirror (see `docs/data-sources.md` for the full blueprint inventory):
 
 ```python
-stellarlib.build_database("my-db", select=["bosz/r20000/*"], workers=8)
+from stellarlib.database.build import FetchOptions
+stellarlib.build_database("my-db", select=["bosz/r20000/*"], fetch=FetchOptions(workers=8))
 ```
 
 A full-integrity pass re-checks every recorded part against both its recorded size and sha256, and backfills records for present files whose manifest write was lost — it never fetches anything:

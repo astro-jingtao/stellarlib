@@ -22,7 +22,7 @@ from tools.database.db_verify import main as verify_main
 
 import stellarlib
 import stellarlib.database.build as build_mod
-from stellarlib.database.build import build_database, register_local_product
+from stellarlib.database.build import FetchOptions, build_database, register_local_product
 from stellarlib.database.scan import ADAPTERS
 from stellarlib.database.transfer.export import export_database, rsync_command, run_rsync
 
@@ -81,13 +81,7 @@ def _bosz_session() -> _FakeSession:
 
 
 def _built_bosz_db(root: Path) -> Path:
-    build_database(
-        root,
-        declarations=[{"family": "bosz"}],
-        select=["bosz/r500/m+0.00"],
-        session=_bosz_session(),
-        log=None,
-    )
+    build_database(root, declarations=[{"family": "bosz"}], select=["bosz/r500/m+0.00"], log=None, fetch=FetchOptions(session=_bosz_session()))
     return root
 
 

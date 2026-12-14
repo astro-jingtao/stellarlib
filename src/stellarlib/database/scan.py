@@ -23,7 +23,7 @@ from stellarlib.database.design import (
     VerdictKind,
 )
 from stellarlib.database.manifest import read_manifest
-from stellarlib.database.signature_cache import SignatureCache
+from stellarlib.database.signature_cache import SignatureCache, active_cache
 from stellarlib.integrity import sha256_file
 from stellarlib.models.basel.design import BASEL_ADAPTER
 from stellarlib.models.bosz.design import BOSZ_ADAPTER
@@ -237,6 +237,17 @@ def enumerate_designs(
         if family is None:
             raise ValueError(f"blueprint declaration without family: {declaration!r}")
         adapter = _adapter_for(family)
+        allowed = {"family", "source"} if adapter.channels else {"family"}
+        extra = set(declaration) - allowed
+        if extra:
+            raise ValueError(
+                f"unexpected key(s) {sorted(extra)} in {family!r} blueprint declaration"
+            )
+        if "source" in declaration and declaration["source"] not in adapter.channels:
+            raise ValueError(
+                f"family {family!r} takes no channel {declaration['source']!r}; "
+                f"known: {sorted(adapter.channels)}"
+            )
         for design in adapter.designs(declaration):
             if design.directory_name in designs:
                 raise ValueError(
@@ -397,38 +408,30 @@ def _unregistered_dirs(
 def scan_database(
     database: str | Path,
     declarations: list[dict] | None = None,
-    signature_cache: SignatureCache | None = None,
     *,
-    cache: bool = True,
+    cache: bool | SignatureCache = True,
     log: Callable[[str], None] | None = say_err,
 ) -> DatabaseReport:
     """Scan one database root: every designed product, every part judged.
 
     ``declarations`` adds blueprint entries for this scan only (used by
     ``build_database(dry_run=True)`` to plan without writing design.json).
-    ``signature_cache`` accelerates the per-part integrity check (see
-    :class:`~stellarlib.database.signature_cache.SignatureCache`); one is
-    created, learned from, and saved when omitted — pass
-    ``SignatureCache(root, writable=False)`` for a scan that must write
-    nothing (dry-run planning). ``cache=False`` bypasses the cache
-    entirely — every file is read and hashed, the force-full-check mode —
-    and cannot be combined with ``signature_cache=``. The scan says how
-    much it is about to judge, reports its progress while it runs, and
-    says how long it took; ``log=None`` turns the reporting off.
+    ``cache`` controls the quick-signature cache (see
+    :class:`~stellarlib.database.signature_cache.SignatureCache`):
+    ``True`` (default) opens, learns from, and saves the database's own
+    cache; ``False`` bypasses the cache and reads every file; passing a
+    :class:`SignatureCache` instance reuses it (for example
+    ``SignatureCache(root, writable=False)`` for a read-only scan). The
+    scan says how much it is about to judge, reports its progress while
+    it runs, and says how long it took; ``log=None`` turns the reporting
+    off.
     """
 
     log = reporter(log)
     root = Path(database)
     if not root.is_dir():
         raise NotADirectoryError(f"{root} is not a database directory")
-    if not cache and signature_cache is not None:
-        raise ValueError(
-            "cache=False judges every file by reading it, with no "
-            "quick-signature cache, and cannot be combined with signature_cache="
-        )
-    own_cache = cache and signature_cache is None
-    if own_cache:
-        signature_cache = SignatureCache(root)
+    signature_cache, own_cache = active_cache(root, cache)
 
     designs = enumerate_designs(root, declarations)
 

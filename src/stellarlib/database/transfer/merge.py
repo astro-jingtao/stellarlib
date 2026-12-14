@@ -415,10 +415,10 @@ def merge_database(
 
     # read-only scans: a merge judges, it does not re-verify in place
     source_report = scan_database(
-        source, signature_cache=SignatureCache(source, writable=False), log=log
+        source, cache=SignatureCache(source, writable=False), log=log
     )
     target_report = scan_database(
-        target, signature_cache=SignatureCache(target, writable=False), log=log
+        target, cache=SignatureCache(target, writable=False), log=log
     )
     report = MergeReport(source=source, target=target, verify=verify)
 
