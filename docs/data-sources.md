@@ -149,7 +149,7 @@ the zeros explicitly. (The continuum can also dip below the flux by
 The MAST page instructs multiplying by π; the paper (Eq. 2) says
 F_lambda = 4π H_lambda. Blackbody cross-checks favor 4π: on the r500
 giant set (10 full spectra, run 2026-10-17 with
-`tools/check_library_physics.py`), 4πH/(πBλ) at 5001 Å passes through
+`tools/database/check_library_physics.py`), 4πH/(πBλ) at 5001 Å passes through
 ≈1.0 at Teff = 5000 K (0.03 at 3000 K to 1.13 at 6000 K — line
 blanketing, as expected), whereas πH would sit a factor ~4 low. The
 unified transformation `"4 pi * x"` implements the paper's convention.
@@ -378,19 +378,19 @@ tree at `acquisition/basel/`.
 
 ### Channel (the author's page is the source of record)
 
-Every VizieR channel for J/A+A/381/524 failed from the development
-machine (2026-11-18): CDS direct hangs in the proxy CONNECT tunnel
-(the machine's known CDS failure mode), the ADAC mirror's J/A+A/381
-tree stops above 524, and the CfA query view answers HTTP 200 with
-"Table or Catalog not found" in the body. The author's own page
-(Pieter Westera, UFABC) answered directly and served both versions as
-tarballs: `http://professor.ufabc.edu.br/~pieter.westera/BaSeL.html`.
-The acquisition (both tarballs + format ReadMe, byte-verbatim, with
-sha256 and per-file provenance) lives in the main database tree at
-`acquisition/basel/` beside these records: `SOURCES.md`, `REPORT.md`,
-`sha256sums.txt`. The database blueprint declares exactly those three
-published files as products (`basel/2.2/library`, `basel/3.1/library`,
-`basel/format/readme`).
+BaSeL is a different publication source from VizieR, so the channel is
+explicit and never falls back. The author's own page (Pieter Westera,
+UFABC) serves both versions as tarballs:
+`http://professor.ufabc.edu.br/~pieter.westera/BaSeL.html`. The VizieR
+channels for J/A+A/381/524 are not the stellarlib channel: the ADAC
+mirror's J/A+A/381 tree stops above 524, and the CfA query view answers
+HTTP 200 with "Table or Catalog not found" in the body (source-side
+facts, observed 2026-11-18). The acquisition (both tarballs + format
+ReadMe, byte-verbatim, with sha256 and per-file provenance) lives in the
+main database tree at `acquisition/basel/` beside these records:
+`SOURCES.md`, `REPORT.md`, `sha256sums.txt`. The database blueprint
+declares exactly those three published files as products
+(`basel/2.2/library`, `basel/3.1/library`, `basel/format/readme`).
 
 ### Contents (verified against the fetched tarballs 2026-11-18)
 

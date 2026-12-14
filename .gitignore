@@ -1,6 +1,9 @@
 # Local reference material (external repos / plans studied during development)
 .ref/
 
+# Agent instructions of one machine (local paths, local network records)
+CLAUDE.local.md
+
 # Local TODO (machine-local work deferrals, never published)
 /TODO.local.md
 

@@ -250,8 +250,9 @@ The design reasoning behind the three-level contracts lives in `docs/architectur
 
 ## Documentation
 
-- `docs/architecture.md` — the two-layer data model, interpolation policy,
-  database design.
+- `docs/architecture.md` — the two-layer data model, interpolation policy.
+- `docs/database.md` — local database design, verification, transfer, and
+  cold backups.
 - `docs/data-sources.md` — upstream sources, verified facts, pitfalls.
 - `docs/unified-parameters.md` — generated unified field/parameter tables.
 - `tools/README.md` — the command-line tools (database build, status,
@@ -260,9 +261,9 @@ The design reasoning behind the three-level contracts lives in `docs/architectur
 
 ## Physics validation
 
-`tools/probe_channels.py` reports which upstream channels the local
+`tools/database/probe_channels.py` reports which upstream channels the local
 network can reach (run it on any candidate download machine before
-choosing where to fetch from). `tools/check_library_physics.py` checks
+choosing where to fetch from). `tools/database/check_library_physics.py` checks
 the Bolometric closure
 (∫H_λ dλ vs σT⁴/4π), the 4π flux convention against blackbodies, and the
 wavelength grid's log uniformity on real files.

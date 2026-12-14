@@ -51,3 +51,8 @@ README and the `docs/` tree; consult them before editing:
   and downstream code all use deep absolute paths.
 - Invoking an autonomous run is itself the user's explicit commit
   authorization.
+- The package ships a Claude Agent Skill documenting its usage
+  (`src/stellarlib/skills/`, installed as package data and discoverable
+  via `python -m stellarlib.skills`; never deployed by the installation
+  itself). When the public API changes, update the skill in the same
+  change so the shipped documentation stays true.

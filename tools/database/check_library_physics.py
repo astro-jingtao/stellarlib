@@ -15,7 +15,7 @@ conversions beyond the stated flux conventions):
    spaced in log lambda by construction; the spread of d(log lambda)
    must be negligible.
 
-Usage: python check_library_physics.py BOSZ_DIR [BOSZ_DIR ...]
+Usage: python tools/database/check_library_physics.py BOSZ_DIR [BOSZ_DIR ...]
 
 Each BOSZ_DIR holds resam files plus (or beside, via the known layouts)
 the per-resolution wavelength grid.

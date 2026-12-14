@@ -8,15 +8,14 @@ answers here is a channel ``build_database`` can use there.
 
 Usage::
 
-    python tools/probe_channels.py            # every URL below
-    python tools/probe_channels.py --basel    # only the BaSeL channels
+    python tools/database/probe_channels.py            # every URL below
+    python tools/database/probe_channels.py --basel    # only the BaSeL channels
 
 Interpretation: ``OK`` = the URL answered with the expected payload
 (size in bytes); ``NOT-FOUND`` = reachable but the catalog is absent on
 that mirror; ``BODY-ERROR`` = HTTP 200 with an error page (the CfA
 failure mode: check the printed first line); ``FAIL`` = no answer
-(transport error / timeout — the proxy-tunnel hang is this machine's
-known CDS failure mode, see docs/data-sources.md).
+(transport error / timeout).
 """
 
 from __future__ import annotations
@@ -41,20 +40,13 @@ CHANNELS: list[tuple[str, str, str]] = [
     (
         "control-adac-stelib",
         "http://vizier.nao.ac.jp/ftp/cats/III/232/ReadMe",
-        (
-            "the channel the whole STELIB tree was verified through "
-            "(2026-11-18); its health here is the baseline"
-        ),
+        "a peer VizieR mirror of the STELIB tree; its health here is the baseline",
     ),
     # -- BaSeL 3.1 = VizieR J/A+A/381/524 ----------------------------------
     (
         "basel-cds-https-ftp",
         "https://cdsarc.cds.unistra.fr/ftp/J/A+A/381/524/ReadMe",
-        (
-            "the canonical CDS tree over https (the documented form of "
-            "the ftp tree; unpinned from the 2026-11-18 build site — "
-            "this probe is where it gets verified)"
-        ),
+        "the canonical CDS tree over https (the documented form of the ftp tree)",
     ),
     (
         "basel-cds-https-pub",
@@ -70,9 +62,8 @@ CHANNELS: list[tuple[str, str, str]] = [
         "basel-adac",
         "http://vizier.nao.ac.jp/ftp/cats/J/A+A/381/524/ReadMe",
         (
-            "the NAOJ mirror's native tree (no 524 under J/A+A/381 as "
-            "of 2026-11-18 — NOT-FOUND here means the mirror still "
-            "lacks it)"
+            "the NAOJ mirror's native tree (no 524 under J/A+A/381 — "
+            "NOT-FOUND here means the mirror still lacks it)"
         ),
     ),
     (
@@ -102,16 +93,14 @@ CHANNELS: list[tuple[str, str, str]] = [
         "http://professor.ufabc.edu.br/~pieter.westera/BaSeL_ReadMe.txt",
         (
             "the author's own distribution page (index at "
-            "~pieter.westera/BaSeL.html): both BaSeL 2.2 and 3.1 "
-            "tarballs came from here (2026-11-18), after every VizieR "
-            "channel above proved dead"
+            "~pieter.westera/BaSeL.html) — the source of record"
         ),
     ),
     # -- STELIB (already mirrored; channels for a re-fetch) ----------------
     (
         "stelib-cds-https-ftp",
         "https://cdsarc.cds.unistra.fr/ftp/III/232/ReadMe",
-        "the canonical CDS form used by the default source=\"cds\"",
+        "the canonical CDS form, the first of the peer VizieR mirrors",
     ),
 ]
 

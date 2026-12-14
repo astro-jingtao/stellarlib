@@ -6,25 +6,20 @@ add the command-line form.
 
 ## Top level
 
-- `probe_channels.py` — reports which upstream channels this machine can
-  reach, with the HTTP client the builder itself uses. Run it on any
-  candidate download machine before choosing where to fetch from.
-- `check_library_physics.py` — physics validation on real files
-  (`BOSZ_DIR ...`): the bolometric closure, the 4 pi flux convention
-  against a blackbody, and the wavelength grid's log uniformity.
 - `generate_parameter_docs.py` — renders `docs/unified-parameters.md`
   from the unified-parameter registry (`--check` verifies it is current).
 
 ## database/
 
-Build, inspect, move, and back up local databases — the command-line
-forms of the `stellarlib.database` machinery:
+Build, inspect, move, back up, and validate local databases — the
+command-line forms of the `stellarlib.database` machinery and its
+channel/physics checks:
 
 - `build_database.py` — build or complete a database for any selection
   of families (`--families bosz tlusty basel miles stelib`; a family
   with more than one publication source is declared as `FAMILY=CHANNEL`);
   `--select` restricts one round to matching product paths;
-  `--dry-run` reports the plan and touches nothing.
+  `--workers`, `--no-cache`, `--dry-run`, `--quiet`.
 - `db_status.py` — the two-state completion report against the
   blueprint: `db_status.md` and `db_status.json` at the database root
   by default, `--stdout [md|json]` for a pipe, `--md-output PATH` /
@@ -35,6 +30,12 @@ forms of the `stellarlib.database` machinery:
   the move/merge transport between two databases.
 - `db_backup.py` — `backup`, `create`, `push`, `list`, `verify`,
   `restore`: versioned cold backups over rsync alone.
+- `probe_channels.py` — reports which upstream channels this machine can
+  reach, with the HTTP client the builder itself uses. Run it on any
+  candidate download machine before choosing where to fetch from.
+- `check_library_physics.py` — physics validation on real files
+  (`BOSZ_DIR ...`): the bolometric closure, the 4 pi flux convention
+  against a blackbody, and the wavelength grid's log uniformity.
 
 Every database tool reports through one contract: progress, stage lines,
 NOTICE lines, the plan of a dry run, and the progress of an rsync it runs

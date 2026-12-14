@@ -29,7 +29,7 @@
    "missing_logg": 44,
    "missing_feh": 44
   },
-  "cds_channel": "not verified from the 2026-11-18 build site: its egress cannot reach cdsarc.cds.unistra.fr at all (proxy CONNECT timeout, 7th recurrence); the https url template is the documented form of the ftp tree — verify from a machine with direct CDS access before relying on it",
+  "cds_channel": "the canonical CDS https URL is the documented form of the ftp tree; the whole III/232 tree was verified through the NAOJ ADAC peer mirror (2026-11-18). The two hosts are peers: the adapter tries them in order, demotes a failed host in-process, and records the URL that served each part",
   "checksum_published": false
  },
  "format_notes": [

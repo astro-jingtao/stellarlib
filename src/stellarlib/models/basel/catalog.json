@@ -34,7 +34,7 @@
       "3.1": "Teff 2000-50000 K (68 steps), log g -1.02 to 5.5 (19 values, following dwarf/giant sequences), [M/H] in {-2.0, -1.5, -1.0, -0.5, 0.0, +0.5}",
       "2.2": "Teff 2000-50000 K, log g -1.02 to 5.5, [M/H] in 19 steps from -5.0 to +1.0"
     },
-    "channel_history": "the author page answered directly on 2026-11-18 while every VizieR channel for J/A+A/381/524 was dead (CDS CONNECT-timeout, ADAC tree lacks 524, CfA body-error); the author page is the source of record — the author's own distribution"
+    "channel_history": "the author's own distribution page is the source of record (a different publication source from VizieR, so the channel is explicit and never falls back); the VizieR J/A+A/381/524 channels are not stellarlib channels: the ADAC tree lacks 524 and the CfA query view answers 'Table or Catalog not found' (observed 2026-11-18)"
   },
   "references": [
     "Lejeune, T., Cuisinier, F., & Buser, R. 1998, A&AS 130, 65 (BaSeL 2.2)",
