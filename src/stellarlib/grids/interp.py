@@ -1,11 +1,10 @@
 """Interpolation across grid nodes, and wavelength resampling.
 
-The corner-weight machinery is the N-dimensional generalization of the
-rectangular interpolation the downstream applications hand-computed:
-corners are enumerated in C order over the axes in their declared order
-(for (teff, log g, [M/H]): ``c = 4*dt + 2*dg + d*m``; for (teff, log g):
-``c = 2*dt + d*g``), flat node indices ravel the axis product in C order,
-and each row's weights sum to 1.
+The corner-weight machinery implements N-dimensional rectangular
+interpolation: corners are enumerated in C order over the axes in their
+declared order (for (teff, log g, [M/H]): ``c = 4*dt + 2*dg + d*m``;
+for (teff, log g): ``c = 2*dt + d*g``), flat node indices ravel the axis
+product in C order, and each row's weights sum to 1.
 
 Voronoi interpolation is the hole-tolerant alternative: a query is
 answered with the single nearest published node, nearest measured in

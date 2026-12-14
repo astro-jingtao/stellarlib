@@ -3,8 +3,7 @@ whole-model kind handling (7 + 17 together), vispec tar reading, and
 bilinear interpolation on the synthetic fixtures.
 
 The interpolation expectations are hand-computed from the fixture law
-H(Teff, log g, lam) = (Teff/1e4) * log g * lam/1000 (the same law the
-downstream application's own test suite used).
+H(Teff, log g, lam) = (Teff/1e4) * log g * lam/1000.
 """
 
 from __future__ import annotations

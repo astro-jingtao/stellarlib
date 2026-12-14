@@ -1,7 +1,6 @@
 """Tests for the BOSZ raw reader (filename grammar, resam, wave grids).
 
-Expectations mirror the downstream applications' hand-computed cases:
-the 8-token filename grammar, the two-column resam layout with no
+Covers the 8-token filename grammar, the two-column resam layout with no
 wavelength column, and the one-column wave grid.
 """
 

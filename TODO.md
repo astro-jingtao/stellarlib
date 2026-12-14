@@ -27,12 +27,12 @@ gap and the constraint any solution must respect; none of these are bugs.
 
 ## combined wide-band channel — deliberately deferred here
 
-- Downstream needs spectra of one star stitched across families into one
-  wide band (an empirical optical library such as MILES/STELIB alongside
-  a theoretical BOSZ/TLUSTY section), integrated over a stated κ-domain
-  contract. v1 is downstream-side assembly: stellarlib's part is to keep
-  every family readable and to expose an explicit, provenance-recorded
-  resample onto a shared wavelength grid — no combined facade yet.
+- Combining spectra of one star across families into one wide band (an
+  empirical optical library such as MILES/STELIB alongside a theoretical
+  BOSZ/TLUSTY section) is left to caller-side assembly in v1:
+  stellarlib's part is to keep every family readable and to expose an
+  explicit, provenance-recorded resample onto a shared wavelength grid
+  — no combined facade yet.
 - The mixing rule is the open design question any combined facade must
   settle first: empirical libraries publish relative flux while the
   theoretical families publish F_λ surface flux, so a combined channel

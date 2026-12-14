@@ -173,7 +173,7 @@ encoded. A fetch 404 is recorded as a failed fetch attempt (status, url,
 time in the MANIFEST; the part stays missing and is retried on the next
 build); no publication claim is ever inferred from an HTTP status.
 
-### Coverage truth (verified 2026-10-09 on MAST, by the downstream project)
+### Coverage truth (verified 2026-10-09 on MAST)
 
 - Complete interpolation rectangle: Teff 2800–12000 K (MARCS floor
   2800 K). Above 12000 K the release ceiling is 16000 K but models are

@@ -1,11 +1,10 @@
 """Tests for the interpolation machinery.
 
-The corner-weight tests replicate the hand-computed expectations of the
-downstream applications' own test suites (node = single corner with
-weight 1, cell midpoint = all-1/8, asymmetric fractions, clamp masks) and
-compare against a literal re-implementation of their bracket algorithm,
-pinning the exact contract (corner order ``c = 4*dt + 2*dg + d*m``, flat
-C-order indices).
+The corner-weight tests verify hand-computed expectations (node = single
+corner with weight 1, cell midpoint = all-1/8, asymmetric fractions,
+clamp masks) and compare against a literal 3D reference bracket
+implementation, pinning the exact contract (corner order
+``c = 4*dt + 2*dg + d*m``, flat C-order indices).
 """
 
 from __future__ import annotations
@@ -30,8 +29,8 @@ LOGGS = np.array([0.0, 0.5, 1.0, 1.5, 2.0])
 MHS = np.array([-1.0, -0.5, 0.0, 0.5])
 
 
-def _downstream_corner_weights(teffs, loggs, mhs, teff, logg, mh):
-    """The downstream BoszGrid.corner_weights algorithm, transplanted."""
+def _reference_3d_corner_weights(teffs, loggs, mhs, teff, logg, mh):
+    """Reference 3D trilinear corner-weight implementation."""
     teff = np.atleast_1d(np.asarray(teff, dtype=np.float64))
     logg = np.atleast_1d(np.asarray(logg, dtype=np.float64))
     mh = np.atleast_1d(np.asarray(mh, dtype=np.float64))
@@ -64,7 +63,7 @@ def _downstream_corner_weights(teffs, loggs, mhs, teff, logg, mh):
 
 
 class TestCornerWeightsContract:
-    def test_matches_downstream_algorithm_on_random_queries(self):
+    def test_matches_reference_3d_algorithm_on_random_queries(self):
         rng = np.random.default_rng(42)
         teff = rng.uniform(3000.0, 5000.0, 40)
         logg = rng.uniform(-0.5, 2.5, 40)
@@ -72,7 +71,7 @@ class TestCornerWeightsContract:
         idx, w, clamped = corner_weights(
             {"teff": TEFFS, "logg": LOGGS, "mh": MHS}, teff=teff, logg=logg, mh=mh
         )
-        ref_idx, ref_w, ref_clamped = _downstream_corner_weights(
+        ref_idx, ref_w, ref_clamped = _reference_3d_corner_weights(
             TEFFS, LOGGS, MHS, teff, logg, mh
         )
         np.testing.assert_array_equal(idx, ref_idx)

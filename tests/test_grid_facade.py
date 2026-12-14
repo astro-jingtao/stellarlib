@@ -1,8 +1,7 @@
 """Tests for SpectrumGrid and the unified facade, on synthetic grids.
 
 The synthetic spectra carry a linear flux law in the node coordinates, so
-multilinear interpolation must reproduce the law exactly — the numerical
-anchor the downstream parity tests reuse on real fixtures.
+multilinear interpolation must reproduce the law exactly.
 """
 
 from __future__ import annotations

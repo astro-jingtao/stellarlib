@@ -1,8 +1,7 @@
 """Materialized array side-products of a grid, with complete provenance.
 
-A materialized grid is the merged (axes..., wavelength) array block the
-sparse-matrix consumers want (the successor of the downstream
-``BoszGrid.dump`` npz), written next to a JSON sidecar recording every
+A materialized grid is a merged (axes..., wavelength) array block for
+sparse-matrix consumers, written next to a JSON sidecar recording every
 source file's checksum, the wavelength grid's identity, and the exact
 transformation applied (stacking in C order, float64, no resampling).
 The materialized product is always a derived artifact: the source files

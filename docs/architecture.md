@@ -85,9 +85,8 @@ selection entry points answer the node annotated with selection info.
     type alone never claims "published node" for a query result);
   - `interp="multilinear"` (default) interpolates linearly in every
     axis over the bracket cell's 2^N corners — linear in Teff, log g,
-    [M/H], matching the libraries' own axis labeling and the downstream
-    applications' validated behavior. A holed bracket cell raises
-    `GridHoleError`;
+    [M/H], matching the libraries' own axis labeling. A holed bracket
+    cell raises `GridHoleError`;
   - `interp="voronoi"` answers with the single nearest published node
     (distances step-normalized per axis, so a 250 K Teff step and a
     0.25 dex log g step are comparable). This is the hole-tolerant

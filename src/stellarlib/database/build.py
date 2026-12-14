@@ -1092,9 +1092,8 @@ def register_local_product(
 ) -> ProductRecord:
     """Register locally held files as a product of the database.
 
-    This is the entry channel for hand-obtained sets — the two downstream
-    projects' existing subsets, or the extracted contents of a TLUSTY
-    vispec tar. With ``copy=True`` (default) the files are copied into
+    This is the entry channel for hand-obtained sets — existing local
+    subsets, or the extracted contents of a TLUSTY vispec tar. With ``copy=True`` (default) the files are copied into
     the product directory (self-contained, portable; only relative paths
     recorded). With ``copy=False`` the files stay where they are and the
     MANIFEST records their absolute paths (``by_reference``) — right for

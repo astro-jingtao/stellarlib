@@ -26,6 +26,19 @@ README and the `docs/` tree; consult them before editing:
   algorithms; self-written numerics are a defect, not a feature.
 - No silent fallbacks: errors surface (fail clearly), and any data
   transformation must be recorded in provenance objects.
+- Upstream channels vs. mirrors: different publication sources (for
+  example, an author's website vs. VizieR) use explicit channel
+  selection and never silently fall back between sources; different
+  mirror sites of the same publication source (for example, VizieR
+  mirror hosts) use an ordered peer list — try hosts in order, demote
+  failed hosts in-process, record the actual serving URL, and emit no
+  fallback warning.
+- No downstream-specific content in tracked files: stellarlib does not
+  target any specific downstream service. Even when development is
+  driven by or synced with downstream tasks, downstream-specific
+  content (capability mapping tables, workorder coordination,
+  consumer-specific parity notes) must never appear in git-tracked
+  files; keep it local in `CLAUDE.local.md` or `.claude/private/`.
 - No data clipping or zeroing: native spectra are preserved verbatim; quirks
   of the published files are recorded in notes, never "fixed" in code.
 - The no-transform principle bounds the native layer: transformations the unified layer needs for interpolation (wavelength resampling; aligning the rorig native-sampling spectra onto a shared grid) are permitted as explicit, provenance-recorded derived operations that never rewrite or replace the native files.

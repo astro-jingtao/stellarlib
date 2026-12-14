@@ -252,7 +252,6 @@ The design reasoning behind the three-level contracts lives in `docs/architectur
   database design.
 - `docs/data-sources.md` — upstream sources, verified facts, pitfalls.
 - `docs/unified-parameters.md` — generated unified field/parameter tables.
-- `docs/coverage.md` — the downstream capability map (acceptance evidence).
 - `tools/README.md` — the command-line tools (database build, status,
   verification, transfer, backup).
 - `TODO.md` — design and feature work deliberately not yet done.

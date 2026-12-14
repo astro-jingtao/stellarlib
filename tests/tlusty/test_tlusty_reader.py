@@ -1,7 +1,6 @@
 """Tests for the TLUSTY raw reader (filename grammar, vis files).
 
-Expectations mirror the downstream application's hand-computed cases:
-both composition prefixes, one-to-two-digit vmicro, the gzip-suffix
+Covers both composition prefixes, one-to-two-digit vmicro, the gzip-suffix
 quirk, and the two-column layout.
 """
 
