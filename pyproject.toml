@@ -40,7 +40,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=7.0", "wheel"]
+test = ["pytest>=7.0", "setuptools>=64", "wheel"]
 
 [project.urls]
 Homepage = "https://github.com/astro-jingtao/stellarlib"
