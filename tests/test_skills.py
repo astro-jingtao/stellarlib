@@ -58,7 +58,7 @@ class TestWheelContainsPackageData:
         with zipfile.ZipFile(wheel) as zf:
             names = set(zf.namelist())
         for src_json in sorted((REPO_ROOT / "src" / "stellarlib").rglob("*.json")):
-            assert str(src_json.relative_to(REPO_ROOT / "src")) in names, src_json
+            assert src_json.relative_to(REPO_ROOT / "src").as_posix() in names, src_json
         for relative in (
             "stellarlib/skills/SKILL-DEPLOY.md",
             "stellarlib/skills/stellarlib/meta.yaml",
