@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 class TestWheelContainsPackageData:
     def test_wheel_includes_every_declared_data_file(self, tmp_path):
         pytest.importorskip("setuptools")
+        pytest.importorskip("wheel")
         # build from a clean copy: setuptools reuses a stale build/lib/
         # inside the checkout, which would let a dropped package-data
         # declaration pass unnoticed

@@ -655,7 +655,7 @@ class TestTransferCliErrors:
         assert [line.split(": ", 1)[1] for line in captured.err.splitlines()] == [
             f"{missing} is not a database directory",
             f"{missing / 'export' / 'selection'} carries no files.rsync — export first",
-            f"[Errno 2] No such file or directory: '{missing / 'transfer.json'}'",
+            f"[Errno 2] No such file or directory: {str(missing / 'transfer.json')!r}",
             f"{missing} is not a database directory; build one first with "
             "stellarlib.build_database(database=...)",
             f"{missing} is not a database directory",
@@ -675,6 +675,7 @@ class TestTransferCliErrors:
             "error: rsync is not on PATH; use the copy channel (merge_database) instead"
         ]
 
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shell script stand-in")
     def test_exec_reports_the_status_of_a_failing_rsync(self, tmp_path, monkeypatch, capfd):
         db = _registered_stelib_db(tmp_path / "db")
         export_database(db, log=None)
