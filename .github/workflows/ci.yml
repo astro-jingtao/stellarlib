@@ -26,14 +26,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install pinned ruff
         run: python -m pip install ruff==0.17.4
       - name: Lint
         run: ruff check .
+      - name: Format check
+        run: ruff format --check .
 
   test:
     name: offline suite (py${{ matrix.python-version }}, ${{ matrix.os }})
@@ -53,8 +55,8 @@ jobs:
           - os: ubuntu-24.04
             python-version: "3.9"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install package with test extras
@@ -68,8 +70,8 @@ jobs:
     timeout-minutes: 15
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install package with test extras
