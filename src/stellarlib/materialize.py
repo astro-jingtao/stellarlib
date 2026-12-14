@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from stellarlib import __version__
+from stellarlib._version import __version__
 from stellarlib.exceptions import GridHoleError, WavelengthGridError
 from stellarlib.grids.grid import SpectrumGrid
 from stellarlib.grids.interp import corner_weights

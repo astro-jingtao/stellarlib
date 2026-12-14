@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import time
 
-from stellarlib import __version__
+from stellarlib._version import __version__
 from stellarlib.database.build import _apply_select
 from stellarlib.database.manifest import read_manifest
 from stellarlib.database.scan import scan_database

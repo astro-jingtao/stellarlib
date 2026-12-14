@@ -50,6 +50,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "stellarlib.registry" = ["*.json"]
+"stellarlib.models.basel" = ["*.json"]
 "stellarlib.models.bosz" = ["*.json"]
 "stellarlib.models.tlusty" = ["*.json"]
 "stellarlib.models.miles" = ["*.json"]

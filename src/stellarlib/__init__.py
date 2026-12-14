@@ -11,8 +11,7 @@ other public name is imported from the concrete module that defines it
 ``stellarlib.spectra``, ...), so a caller always sees where a name lives.
 """
 
-__version__ = "0.1.2"
-
+from stellarlib._version import __version__
 from stellarlib.database.build import build_database
 from stellarlib.database.core import open_database
 from stellarlib.facade import construct

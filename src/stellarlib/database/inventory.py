@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from stellarlib import __version__
+from stellarlib._version import __version__
 from stellarlib.database.core import Database
 from stellarlib.database.scan import scan_database, write_status
 from stellarlib.progress import reporter, say_err

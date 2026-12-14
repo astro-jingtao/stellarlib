@@ -68,7 +68,7 @@ import threading
 import time
 from typing import IO
 
-from stellarlib import __version__
+from stellarlib._version import __version__
 from stellarlib.database.signature_cache import SIGNATURE_CACHE_NAME, SignatureCache, active_cache
 from stellarlib.exceptions import DataIntegrityError, RsyncError
 from stellarlib.integrity import sha256_file
