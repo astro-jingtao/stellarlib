@@ -23,6 +23,7 @@ from tools.database.db_verify import main as verify_main
 import stellarlib
 import stellarlib.database.build as build_mod
 from stellarlib.database.build import build_database, register_local_product
+from stellarlib.database.scan import ADAPTERS
 from stellarlib.database.transfer.export import export_database, rsync_command, run_rsync
 
 TOOLS = Path(__file__).parent.parent / "tools" / "database"
@@ -166,6 +167,7 @@ class TestBuildCli:
             seen.append(declarations)
 
         monkeypatch.setattr(stellarlib, "build_database", record)
+        monkeypatch.setattr(ADAPTERS["stelib"], "channels", ("adac", "cds"))
         db = str(tmp_path / "db")
         tokens = ["bosz", "tlusty", "stelib=adac"]
         assert build_main([db, "--families", *tokens, "--dry-run"]) == 0
@@ -177,9 +179,9 @@ class TestBuildCli:
             None,
         ]
 
-    def test_a_channel_declaration_survives_the_real_dry_run(self, tmp_path, capsys):
+    def test_a_family_declaration_survives_the_real_dry_run(self, tmp_path, capsys):
         db = tmp_path / "db"
-        assert build_main([str(db), "--families", "stelib=adac", "--dry-run"]) == 0
+        assert build_main([str(db), "--families", "stelib", "--dry-run"]) == 0
         captured = capsys.readouterr()
         assert captured.out == ""
         assert "stelib/library/all: incomplete" in captured.err
@@ -189,11 +191,7 @@ class TestBuildCli:
         ("token", "message"),
         [
             ("bosz=adac", "error: family 'bosz' has no selectable channel; drop '=adac'"),
-            (
-                "stelib=nope",
-                "error: family 'stelib' takes no channel 'nope'; known: ['adac', 'cds']",
-            ),
-            ("stelib=", "error: family 'stelib' takes no channel ''; known: ['adac', 'cds']"),
+            ("stelib=adac", "error: family 'stelib' has no selectable channel; drop '=adac'"),
             (
                 "nope",
                 "error: unknown family 'nope'; known: ['basel', 'bosz', 'miles', 'stelib', "

@@ -310,18 +310,15 @@ radial velocity. The stellarlib release label is `stelib/2003`.
 ### Channel (verified live 2026-11-18)
 
 The publishing unit is the catalog's native tree (the original project
-site, webast.ast.obs-mip.fr, is gone). CDS is the canonical source; the
-NAOJ ADAC mirror (vizier.nao.ac.jp) serves the identical tree over
-plain HTTP at `/ftp/cats/III/232/`. The blueprint entry picks the
-channel explicitly — `{"family": "stelib", "source": "cds"}` (default)
-or `{"family": "stelib", "source": "adac"}` — and there is no fallback
-between channels; each fetched part's manifest entry records the URL it
-actually came from. The whole tree was fetched through ADAC on
-2026-11-18 (a day when the build site's egress could not reach cdsarc
-at all): `ReadMe`, `table.dat` (47,771 bytes, 255 rows), `stelib.ps.gz`
-(4,349,438 bytes), `cor_sp/` with 255 FITS, `obs_sp/` with 258 FITS —
-the CDS https URL template is the documented form of the ftp tree, not
-verified from that site. The stellarlib product `stelib/library/all`
+site, webast.ast.obs-mip.fr, is gone). CDS (`https://cdsarc.cds.unistra.fr/ftp/III/232/`)
+and the NAOJ ADAC VizieR mirror (`http://vizier.nao.ac.jp/ftp/cats/III/232/`)
+serve the identical III/232 tree. Because these are mirror sites of the
+same VizieR source, the adapter tries them in order, demotes any host
+that fails for the rest of the process, records the actual serving URL
+in each part's manifest entry, and emits no fallback warning. Verified
+tree contents (2026-11-18): `ReadMe`, `table.dat` (47,771 bytes, 255
+rows), `stelib.ps.gz` (4,349,438 bytes), `cor_sp/` with 255 FITS,
+`obs_sp/` with 258 FITS. The stellarlib product `stelib/library/all`
 mirrors that whole tree; `table.dat` acts as the upstream's own bulk
 manifest (its spectrum-file columns name every member), so the design
 expands from it once held, exactly like a BOSZ bulkdl script. No

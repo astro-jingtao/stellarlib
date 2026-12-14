@@ -7,14 +7,16 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+import warnings
 
 import pytest
+import requests
 
 import stellarlib
 from stellarlib.exceptions import MetadataConflictError, UnrecognizedFormatError
 from stellarlib.facade import StelibSpectra, construct
 from stellarlib.models.stelib.backend import read_stelib
-from stellarlib.models.stelib.design import STELIB_ADAPTER
+from stellarlib.models.stelib.design import STELIB_ADAPTER, StelibAdapter
 from stellarlib.warnings import VoronoiInterpolationWarning
 
 DATA = Path(__file__).parent.parent / "data" / "stelib"
@@ -153,40 +155,77 @@ class TestAdapter:
         ]
         assert design.parts[1].url.endswith("/III/232/table.dat")
         assert design.facts["catalog"] == "III/232"
-        assert design.facts["channel"] == "cds"  # canonical default
-
-    def test_source_channel_selects_the_base(self):
-        (design,) = STELIB_ADAPTER.designs({"family": "stelib", "source": "adac"})
-        assert design.parts[0].url == (
-            "http://vizier.nao.ac.jp/ftp/cats/III/232/ReadMe"
-        )
-        assert design.facts["channel"] == "adac"
-
-    def test_unknown_source_refused(self):
-        with pytest.raises(ValueError, match="known channels"):
-            STELIB_ADAPTER.designs({"family": "stelib", "source": "ivoa"})
+        assert len(design.facts["mirrors"]) == 2
 
     def test_expand_design_enumerates_from_the_table(self):
-        (design,) = STELIB_ADAPTER.designs({"family": "stelib", "source": "adac"})
+        (design,) = STELIB_ADAPTER.designs({"family": "stelib"})
         expanded = STELIB_ADAPTER.expand_design(design, DATA)
         assert len(expanded.parts) == 3 + 6 + 6  # top-level + cor + obs
         names = [p.name for p in expanded.parts]
         assert "cor_sp/HD053929ss_V3.2.fits" in names
         assert "obs_sp/HD53929_moy_sso.fits" in names
         cor_part = next(p for p in expanded.parts if p.name.endswith("lp_V3.2.fits"))
-        assert cor_part.url == (
-            "http://vizier.nao.ac.jp/ftp/cats/III/232/cor_sp/HD053929lp_V3.2.fits"
-        )
+        assert cor_part.url.endswith("/III/232/cor_sp/HD053929lp_V3.2.fits")
 
     def test_expand_without_table_is_phase_one(self, tmp_path):
         (design,) = STELIB_ADAPTER.designs({"family": "stelib"})
         assert STELIB_ADAPTER.expand_design(design, tmp_path) == design
 
     def test_design_of_manifest_round_trip(self):
-        design = STELIB_ADAPTER.designs({"family": "stelib", "source": "adac"})[0]
+        design = STELIB_ADAPTER.designs({"family": "stelib"})[0]
         manifest = {
             "family": "stelib",
             "label": "all",
             "family_section": {"mirror": dict(design.facts)},
         }
         assert STELIB_ADAPTER.design_of_manifest(manifest, Path()) == design
+
+    def test_peer_mirror_failover_demotes_failed_host_and_records_url(self, tmp_path):
+        calls: list[str] = []
+
+        class _FakeResp:
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+                self.status_code = 200
+                self.headers = {"Content-Length": str(len(body))}
+
+            def raise_for_status(self) -> None:
+                pass
+
+            def iter_content(self, chunk_size: int = 1024):
+                yield self._body
+
+            def __enter__(self) -> _FakeResp:
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+        class _FakeSession:
+            def get(self, url: str, **kwargs):
+                calls.append(url)
+                if url.startswith("https://first.invalid"):
+                    raise requests.ConnectionError("unreachable")
+                return _FakeResp(b"ok-bytes")
+
+        adapter = StelibAdapter(
+            bases=("https://first.invalid/III/232", "https://second.valid/III/232")
+        )
+        (design,) = adapter.designs({"family": "stelib"})
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            entry1 = adapter.fetch_part(
+                design, design.parts[0], tmp_path, session=_FakeSession(), log=None
+            )
+            entry2 = adapter.fetch_part(
+                design, design.parts[1], tmp_path, session=_FakeSession(), log=None
+            )
+        assert caught == []
+        assert entry1["url"] == "https://second.valid/III/232/ReadMe"
+        assert entry2["url"] == "https://second.valid/III/232/table.dat"
+        # second call went straight to the working mirror first
+        assert calls == [
+            "https://first.invalid/III/232/ReadMe",
+            "https://second.valid/III/232/ReadMe",
+            "https://second.valid/III/232/table.dat",
+        ]

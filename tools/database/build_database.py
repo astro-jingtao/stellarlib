@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         nargs="+",
         default=None,
         help="blueprint entries to declare: FAMILY (bosz, tlusty, basel, miles, stelib) or "
-        "FAMILY=CHANNEL where a family has more than one fetch channel (stelib=adac); "
+        "FAMILY=CHANNEL where a family has more than one publication source; "
         "omit on later runs to reuse design.json",
     )
     parser.add_argument(

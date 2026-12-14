@@ -178,10 +178,12 @@ is one directory (one whole official package + MANIFEST), a **Part** is
 one file (the unit of fetching and judgment), the **Blueprint**
 (design.json) is a local record of the complete upstream library — a
 family declaration expands to every upstream unit, whole, and has no
-partial form. A family that publishes through more than one channel
+partial form. A family that publishes through more than one distinct publication source
 states them on its adapter (`FamilyAdapter.channels`) and its
-declaration names one — `{"family": "stelib", "source": "adac"}` — with
-no fallback between channels. The **Scanner** judges every part (`ok` /
+declaration names one explicitly with no fallback between sources;
+peer mirror sites of one source (such as STELIB's VizieR mirrors) are
+tried in order with failed hosts demoted in-process and the actual
+serving URL recorded in the manifest. The **Scanner** judges every part (`ok` /
 `missing` / `nonconforming`, products `complete` / `incomplete`); the **Builder**
 fetches only what is missing and never completes a product that holds
 nonconforming parts (a checksum proves integrity, not design

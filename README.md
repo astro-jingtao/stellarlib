@@ -141,7 +141,8 @@ flux = spec.unified["surface_flux"]                # F_lambda = 4 pi H_lambda
 
 ### Getting the files: local databases as whole-package mirrors
 
-Build a local database as a mirror of the complete upstream library. The blueprint is a family-level declaration — it always covers every official package the source publishes (BOSZ: all 112 (broadening, metallicity) directory mirrors — the rorig ones include the line-identification files — plus the shared wavelength grids; TLUSTY: all 20 per-composition vispec tars; MILES: the one official FITS package; STELIB: the one VizieR catalog tree — `source=` picks its channel explicitly, `"cds"` the canonical default or `"adac"` the verified mirror) — and `build_database` completes what is missing, one whole unit at a time (`dry_run` first):
+Build a local database as a mirror of the complete upstream library. The blueprint is a family-level declaration — it always covers every official package the source publishes (BOSZ: all 112 (broadening, metallicity) directory mirrors — the rorig ones include the line-identification files — plus the shared wavelength grids; TLUSTY: all 20 per-composition vispec tars; MILES: the one official FITS package; STELIB: the one VizieR catalog tree, fetched across peer VizieR mirrors
+in order) — and `build_database` completes what is missing, one whole unit at a time (`dry_run` first):
 
 ```python
 stellarlib.build_database("my-db", dry_run=True,
@@ -176,7 +177,7 @@ verify_database("my-db", workers=8)
 The same operations have command-line forms under `tools/database/` (a repository checkout — `tools/README.md` lists them). Each tool keeps the library's split: progress, stage lines, NOTICE lines, the plan of a dry run, and the progress of an rsync it runs go to **stderr**; what the command states as its result — a summary, a listing, findings, the path of what it wrote — goes to **stdout**, so a pipe such as `db_status.py --stdout json | jq .` receives the report alone. Every tool takes `--quiet`.
 
 ```
-python tools/database/build_database.py my-db --families bosz tlusty stelib=adac --dry-run
+python tools/database/build_database.py my-db --families bosz tlusty stelib --dry-run
 python tools/database/db_status.py my-db --stdout json --no-cache
 python tools/database/db_verify.py my-db --workers 8
 python tools/database/db_transfer.py export my-db --select "stelib/library/all"

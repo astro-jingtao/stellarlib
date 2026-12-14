@@ -22,7 +22,7 @@ forms of the `stellarlib.database` machinery:
 
 - `build_database.py` — build or complete a database for any selection
   of families (`--families bosz tlusty basel miles stelib`; a family
-  with more than one fetch channel is declared as `stelib=adac`);
+  with more than one publication source is declared as `FAMILY=CHANNEL`);
   `--select` restricts one round to matching product paths;
   `--dry-run` reports the plan and touches nothing.
 - `db_status.py` — the two-state completion report against the
