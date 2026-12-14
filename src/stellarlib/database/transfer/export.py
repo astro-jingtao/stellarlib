@@ -161,6 +161,21 @@ def export_database(
     unrecorded files too, making the plan end-to-end verifiable at the
     cost of reading every selected byte. The scan and that hashing
     report their progress through ``log``; ``None`` turns it off.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the source database.
+    select : (list of str) or None, optional
+        Glob patterns over product paths restricting which products are
+        exported.
+    name : str, optional
+        Subdirectory name under ``<db>/export/`` (default ``"selection"``).
+    checksums : str, optional
+        ``"recorded"`` (default) uses manifest sha256 values; ``"all"``
+        hashes unrecorded files as well.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
 
     log = reporter(log)
@@ -316,6 +331,15 @@ def verify_transfer(
     reports its progress while it runs, and says how long it took;
     ``log=None`` turns the reporting off — the report carries every
     finding either way.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the database to verify.
+    plan_path : str or pathlib.Path
+        Path to the ``transfer.json`` export plan.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
     log = reporter(log)
     root = Path(database)
@@ -358,6 +382,15 @@ def rsync_command(database: str | Path, export_dir: str | Path, destination: str
     under ``--files-from`` ``-a`` recurses into none of them on its own.
     ``--progress`` is the form every rsync carries (openrsync has no
     ``--info=`` flags).
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the source database.
+    export_dir : str or pathlib.Path
+        Directory containing the export's ``files.rsync`` file.
+    destination : str
+        Target rsync destination (local path or ``user@host:/path/``).
     """
     database = Path(database)
     export_dir = Path(export_dir)
@@ -380,6 +413,17 @@ def run_rsync(
     its ``--progress`` following the reporting: standard error beside the
     default log, nowhere when ``log`` is ``None``. rsync's own errors stay
     on the inherited standard error; a failing run raises.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the source database.
+    export_dir : str or pathlib.Path
+        Directory containing the export's ``files.rsync`` file.
+    destination : str
+        Target rsync destination (local path or ``user@host:/path/``).
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
     if shutil.which("rsync") is None:
         raise FileNotFoundError(

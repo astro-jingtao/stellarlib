@@ -620,6 +620,25 @@ def build_database(
     ``log`` receives one line per report — the plan of a dry run, every
     NOTICE, and the start, periodic progress, and end of each scan and
     fetch pass; ``None`` turns the reporting off.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the local database.
+    declarations : (iterable of dict) or None, optional
+        Blueprint entries to add to ``design.json``; ``None`` keeps the
+        existing blueprint.
+    dry_run : bool, optional
+        If ``True``, report the build plan without writing to disk.
+    select : (iterable of str) or None, optional
+        Glob patterns over product paths restricting what this run fetches.
+    fetch : FetchOptions or None, optional
+        Transport and concurrency options for the fetch passes.
+    cache : bool or SignatureCache, optional
+        ``True`` uses the database's quick-signature cache, ``False`` reads
+        every file, or pass an existing :class:`SignatureCache` instance.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
     log = reporter(log)
     root = Path(database)
@@ -975,6 +994,21 @@ def verify_database(
     The pass covers blueprint products; registered local products
     (``register_local_product``) carry complete evidence by
     construction and are not its subject.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the local database.
+    select : (iterable of str) or None, optional
+        Glob patterns over product paths restricting which products are
+        verified.
+    workers : int, optional
+        Maximum worker threads for hashing parts (default 1 = sequential).
+    cache : bool or SignatureCache, optional
+        ``True`` uses the database's quick-signature cache, ``False`` reads
+        every file, or pass an existing :class:`SignatureCache` instance.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
     log = reporter(log)
     root = Path(database)
@@ -1109,6 +1143,24 @@ def register_local_product(
     hashed where it is registered; ``log`` receives the start, periodic
     progress, and end of that hashing and of the inventory refresh, and
     ``None`` turns the reporting off.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the local database.
+    family : str
+        Spectral library family name (e.g. ``"bosz"``, ``"tlusty"``).
+    label : str
+        Product label under ``<family>/<collection>/<label>``.
+    files : iterable of (str or pathlib.Path)
+        Local source files to register as the product's parts.
+    note : str
+        Human-readable provenance note recorded in the product manifest.
+    copy : bool, optional
+        If ``True`` (default), copy files into the product directory; if
+        ``False``, reference them in place by absolute path.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
     log = reporter(log)
     root = Path(database)

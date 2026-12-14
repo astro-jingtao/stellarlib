@@ -229,7 +229,15 @@ def enumerate_designs(
     """Every designed product of a database: its blueprint's entries (plus
     any ``declarations`` passed for this call only), each expanded through
     its family adapter, keyed by directory name. Duplicate designed
-    products are an error — one directory holds one product."""
+    products are an error — one directory holds one product.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the local database.
+    declarations : (list of dict) or None, optional
+        Additional blueprint entries to expand for this call only.
+    """
     root = Path(database)
     designs: dict[str, tuple[ProductDesign, FamilyAdapter]] = {}
     for declaration in [*_read_declarations(root), *(declarations or [])]:
@@ -425,6 +433,18 @@ def scan_database(
     scan says how much it is about to judge, reports its progress while
     it runs, and says how long it took; ``log=None`` turns the reporting
     off.
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Root directory of the local database.
+    declarations : (list of dict) or None, optional
+        Additional blueprint entries to include for this scan only.
+    cache : bool or SignatureCache, optional
+        ``True`` uses the database's quick-signature cache, ``False`` reads
+        every file, or pass an existing :class:`SignatureCache` instance.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
 
     log = reporter(log)

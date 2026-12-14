@@ -56,3 +56,15 @@ README and the `docs/` tree; consult them before editing:
   via `python -m stellarlib.skills`; never deployed by the installation
   itself). When the public API changes, update the skill in the same
   change so the shipped documentation stays true.
+- Docstrings use numpydoc sections with typed parameter entries:
+  `name : type`, and `name : type, optional` when the parameter has a
+  default (its value is left to the signature). The type is the
+  parameter's annotation in words — builtins and `callable` in lower
+  case, a class by its name (`pathlib.Path`, `SignatureCache`),
+  alternatives joined with `or`, a container spelled out (`list of str`,
+  `mapping of str to Any`) and delimited so that `or` stays an
+  alternative (`(list of str) or None`, `iterable of (str or pathlib.Path)`).
+  A `Parameters` section names every parameter of the function; a class's
+  section documents its constructor's parameters; `*args`/`**kwargs`
+  entries carry no type. `tests/test_docstring_params.py` verifies every
+  `Parameters` section against its annotations.

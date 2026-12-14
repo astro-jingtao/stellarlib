@@ -92,18 +92,29 @@ class BoszSpectra(UnifiedSpectra):
     ) -> BoszSpectra:
         """Load BOSZ spectra from local files/directories or a database.
 
-        ``paths`` may be a directory (a mirror is read by selecting one
-        composition: ``composition`` defaults to solar-scaled with the
-        atmosphere-family vmicro; the wavelength sidecar is discovered
-        per the known layouts, or pinned with ``wave_path``), files, or
-        both. ``database``/``label`` load a product from a database
-        built with ``stellarlib.build_database`` — a mirror product
-        needs its ``collection`` (e.g. ``"r500"``) when the metallicity
-        label alone is ambiguous. ``wave_path`` pins the wavelength
-        sidecar on either branch; left unset on the database branch, the
-        sidecar is discovered across the database's products (mirror
-        products hold no wave file of their own — the sidecars mirror as
-        their own product).
+        Parameters
+        ----------
+        paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+            Local spectrum files, a directory (a mirror is read by
+            selecting one composition), or both.
+        wave_path : str or pathlib.Path or None, optional
+            Explicit wavelength sidecar file. When omitted, the sidecar
+            is discovered from known local layouts or across the
+            database's products (mirror products hold no wave file of
+            their own — the sidecars mirror as their own product).
+        database : str or pathlib.Path or Database or None, optional
+            Built database (or path to one) to load the product from.
+        label : str or None, optional
+            Product label within the database (e.g. metallicity directory).
+        collection : str or None, optional
+            Broadening collection (e.g. ``"r500"``) when the metallicity
+            label alone is ambiguous in the database.
+        composition : BoszComposition or None, optional
+            Composition and microturbulence slice to select from a
+            mirror directory; defaults to solar-scaled with the
+            atmosphere-family ``vmicro``.
+        release : str or None, optional
+            Release identifier accepted for interface uniformity.
         """
         selected = composition if composition is not None else BoszComposition()
         if database is not None:
@@ -157,8 +168,17 @@ class TlustySpectra(UnifiedSpectra):
     ) -> TlustySpectra:
         """Load TLUSTY spectra from local files/directories or a database.
 
-        ``release`` (``"OSTAR2002"`` or ``"BSTAR2006"``) is inferred from
-        the files' Teff span when omitted; a stated release is validated.
+        Parameters
+        ----------
+        paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+            Local spectrum files or directories to read.
+        release : str or None, optional
+            Release name (``"OSTAR2002"`` or ``"BSTAR2006"``); inferred
+            from the files' Teff span when omitted, validated when stated.
+        database : str or pathlib.Path or Database or None, optional
+            Built database (or path to one) to load the product from.
+        label : str or None, optional
+            Product label within the database.
         """
         if database is not None:
             model = "tlusty" if release is None else f"tlusty/{release}"
@@ -194,16 +214,28 @@ class BaselSpectra(UnifiedSpectra):
         label: str | None = None,
         release: str | None = None,
     ) -> BaselSpectra:
-        """Load BaSeL spectra from the published tarball, an extracted
-        tree, or a list of ``*.cor`` files, or from a database built
-        with ``stellarlib.build_database``.
+        """Load BaSeL spectra from local files or a database.
 
-        ``variant`` states the calibration of a 3.1 set: required for a
-        flat 3.1 file set and for sources holding both variants,
-        inferred from a one-variant tree, rejected for 2.2. There is no
-        default — the two calibrations serve different applications
-        (WLBC99: empirical colour-temperature consistency;
-        PADOVA2000: globular-cluster CMDs with Padova 2000 isochrones).
+        Parameters
+        ----------
+        paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+            Published tarball, extracted directory tree, or ``*.cor``
+            files.
+        variant : str or None, optional
+            Calibration variant for a 3.1 set: required for a flat 3.1
+            file set and for sources holding both variants, inferred
+            from a one-variant tree, rejected for 2.2. There is no
+            default — the two calibrations serve different applications
+            (WLBC99: empirical colour-temperature consistency;
+            PADOVA2000: globular-cluster CMDs with Padova 2000
+            isochrones).
+        database : str or pathlib.Path or Database or None, optional
+            Built database (or path to one) to load the product from.
+        label : str or None, optional
+            Product label within the database.
+        release : str or None, optional
+            BaSeL release (e.g. ``"2.2"`` or ``"3.1"``); inferred when
+            the database holds only one BaSeL release.
         """
         if database is not None:
             if release is None:
@@ -261,12 +293,24 @@ class MilesSpectra(UnifiedSpectra):
         label: str | None = None,
         release: str | None = None,
     ) -> MilesSpectra:
-        """Load MILES spectra from the library tarball, an extracted
-        directory or file list (``params_path=`` pins the parameter
-        table; it is discovered among the sources when omitted), or from
-        a database built with ``stellarlib.build_database`` (the library
-        is one product; ``label`` is accepted for uniformity and is
-        always ``"all"``)."""
+        """Load MILES spectra from local files or a database.
+
+        Parameters
+        ----------
+        paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+            Library tarball, extracted directory, or list of spectrum
+            files.
+        params_path : str or pathlib.Path or None, optional
+            Explicit parameter table file; discovered among the sources
+            when omitted.
+        database : str or pathlib.Path or Database or None, optional
+            Built database (or path to one) to load the product from.
+        label : str or None, optional
+            Product label within the database (accepted for uniformity;
+            always ``"all"``).
+        release : str or None, optional
+            Release identifier accepted for interface uniformity.
+        """
         if database is not None:
             return cls(_database_grid("miles/2011", database, label).sets)
         if paths is None:
@@ -305,12 +349,24 @@ class StelibSpectra(UnifiedSpectra):
         label: str | None = None,
         release: str | None = None,
     ) -> StelibSpectra:
-        """Load STELIB spectra from the catalog tree (or its cor_sp
-        subdirectory), a file list (``table_path=`` pins the star table;
-        it is discovered among the sources when omitted), or from a
-        database built with ``stellarlib.build_database`` (the library
-        is one product; ``label`` is accepted for uniformity and is
-        always ``"all"``)."""
+        """Load STELIB spectra from local files or a database.
+
+        Parameters
+        ----------
+        paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+            Catalog tree (or its ``cor_sp`` subdirectory) or a list of
+            spectrum files.
+        table_path : str or pathlib.Path or None, optional
+            Explicit star parameter table file; discovered among the
+            sources when omitted.
+        database : str or pathlib.Path or Database or None, optional
+            Built database (or path to one) to load the product from.
+        label : str or None, optional
+            Product label within the database (accepted for uniformity;
+            always ``"all"``).
+        release : str or None, optional
+            Release identifier accepted for interface uniformity.
+        """
         if database is not None:
             return cls(_database_grid("stelib/2003", database, label).sets)
         if paths is None:
@@ -379,15 +435,25 @@ def construct(
 ) -> UnifiedSpectra:
     """Build the unified point-query facade for one library product.
 
-    ``model`` is version-qualified: ``"bosz/2024"``,
-    ``"tlusty/OSTAR2002"``. The release part is validated against what
-    the files state about themselves — a mismatch fails loudly.
+    Data comes either from ``paths`` or from a ``database`` built with
+    ``stellarlib.build_database``; never from the network.
 
-    Data comes either from ``paths`` (files or directories you hold;
-    ``family_options`` pass through, e.g. ``wave_path`` for BOSZ) or from
-    a ``database`` built with ``stellarlib.build_database`` (use
-    ``label`` to pick one product when a release publishes several);
-    never from the network.
+    Parameters
+    ----------
+    model : str
+        Version-qualified model identifier (e.g. ``"bosz/2024"``,
+        ``"tlusty/OSTAR2002"``). The release part is validated against
+        what the files state about themselves — a mismatch fails loudly.
+    paths : str or pathlib.Path or iterable of (str or pathlib.Path) or None, optional
+        Local files or directories to read.
+    database : str or pathlib.Path or Database or None, optional
+        Built database (or path to one) to load the product from.
+    label : str or None, optional
+        Product label to pick one product when a release publishes
+        several.
+    **family_options
+        Family-specific keyword arguments forwarded to the family's
+        ``construct()`` classmethod (e.g. ``wave_path`` for BOSZ).
     """
 
     family, release = parse_model_spec(model)

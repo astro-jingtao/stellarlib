@@ -31,6 +31,13 @@ def refresh_inventory(
 
     The status report is a scan of the products, so the refresh reports
     that scan's progress through ``log``; ``None`` turns it off.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Root directory of the local database.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
 
     log = reporter(log)

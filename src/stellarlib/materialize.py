@@ -52,6 +52,16 @@ def materialize_grid(
     records every source file (absolute path, sha256, size), the grid's
     identity, and the transformation statement. Holes refuse; a missing
     wavelength pairing refuses.
+
+    Parameters
+    ----------
+    grid : SpectrumGrid
+        Hole-free grid whose nodes all share one wavelength grid.
+    path : str or pathlib.Path
+        Output path stem (with or without ``.npz`` suffix).
+    include_continuum : bool, optional
+        Whether to include the ``continuum`` array when every node carries
+        one.
     """
     if grid.has_holes():
         holes = [
@@ -195,7 +205,14 @@ class MaterializedGrid:
 
 
 def open_materialized(path: str | Path) -> MaterializedGrid:
-    """Open a materialized grid, loading its sidecar derivation record."""
+    """Open a materialized grid, loading its sidecar derivation record.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        Path to the materialized ``.npz`` file (with or without ``.npz``
+        suffix); the matching ``.sources.json`` sidecar must sit beside it.
+    """
     npz_path = Path(str(path).removesuffix(".npz") + ".npz")
     sidecar_path = npz_path.with_name(npz_path.name + _SIDECAR_SUFFIX)
     if not npz_path.exists():

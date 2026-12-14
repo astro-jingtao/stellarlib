@@ -189,7 +189,7 @@ def corner_weights(
 
     Parameters
     ----------
-    axes
+    axes : mapping of str to sequence of float
         Ordered mapping of axis name to its strictly increasing values
         (a single-value axis is allowed: it is degenerate, both corner
         digits land on its one value with zero weight on one side). The
@@ -236,6 +236,16 @@ def voronoi_nearest(
     raw physical units (a 250 K Teff step and a 0.25 dex log g step count
     as comparable). Returns ``(indices, distances, scales)`` — indices
     into ``available_keys``.
+
+    Parameters
+    ----------
+    axes : mapping of str to sequence of float
+        Ordered mapping of axis name to its published values, used to
+        compute the per-axis median grid step.
+    available_keys : sequence of sequence of float
+        Coordinate tuples of the published nodes, in axis declaration order.
+    queries : sequence of sequence of float
+        Query coordinate tuples, in axis declaration order.
     """
     names = tuple(axes)
     axis_arrays = {name: np.asarray(axes[name], dtype=float) for name in names}
@@ -271,6 +281,16 @@ def resample_wavelengths(
     outside the spectrum's range raise :class:`UnsafeInterpolationError`.
     The returned spectrum is a derived product: its provenance carries the
     transformation and it never masquerades as native data.
+
+    Parameters
+    ----------
+    spectrum : Spectrum
+        Input spectrum with a strictly increasing native wavelength grid.
+    wavelength_out : iterable of float
+        Target 1-D strictly increasing wavelength grid within the input
+        spectrum's range.
+    method : str, optional
+        Resampling method; only ``"linear"`` is supported.
     """
 
     if not isinstance(spectrum, Spectrum):

@@ -393,6 +393,22 @@ def merge_database(
     answers instead. The two scans, each product merged, and the
     refresh of the derived artifacts report through ``log``; ``None``
     turns the reporting off.
+
+    Parameters
+    ----------
+    source : str or pathlib.Path
+        Root directory of the source database (or partial copy).
+    target : str or pathlib.Path
+        Root directory of the destination database.
+    select : (list of str) or None, optional
+        Glob patterns over product paths restricting which source products
+        are merged.
+    verify : bool, optional
+        If ``True``, hash every copied part against its recorded sha256
+        during the merge; if ``False`` (default), invalidate migrated cache
+        entries instead.
+    log : callable or None, optional
+        Line-oriented progress callback; ``None`` disables reporting.
     """
 
     log = reporter(log)

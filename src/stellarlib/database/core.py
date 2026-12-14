@@ -42,7 +42,13 @@ class Database:
     """An opened local database: the products present under one root."""
 
     def __init__(self, root: Path) -> None:
-        """Open one database root: every product directory's manifest."""
+        """Open one database root: every product directory's manifest.
+
+        Parameters
+        ----------
+        root : pathlib.Path
+            Path to the local database directory.
+        """
         self.root = Path(root)
         if not self.root.is_dir():
             raise NotADirectoryError(
@@ -62,7 +68,16 @@ class Database:
     def products_for(
         self, family: str, release: str | None = None
     ) -> tuple[ProductRecord, ...]:
-        """The family's products, optionally one release."""
+        """The family's products, optionally one release.
+
+        Parameters
+        ----------
+        family : str
+            Library family name (e.g. ``"bosz"``, ``"tlusty"``).
+        release : str or None, optional
+            Release name to filter by; when ``None``, all releases of
+            the family are returned.
+        """
         return tuple(
             p
             for p in self._products
@@ -78,23 +93,31 @@ class Database:
     ) -> SpectrumGrid:
         """Open one product as a grid.
 
-        ``model`` is version-qualified (``"bosz/2024"``,
-        ``"tlusty/OSTAR2002"``). When a release publishes several
-        products (BOSZ: one per metallicity directory, so the same
-        metallicity label exists in every broadening — pin both, e.g.
-        ``collection="r500", label="m+0.00"``; TLUSTY: one per vispec
-        tar, the release in ``model`` plus ``label`` suffices), the
-        product is picked by ``collection`` and/or ``label``; what
-        remains after pinning must be unique.
+        When a release publishes several products (BOSZ: one per
+        metallicity directory, so the same metallicity label exists in
+        every broadening — pin both, e.g. ``collection="r500",
+        label="m+0.00"``; TLUSTY: one per vispec tar, the release in
+        ``model`` plus ``label`` suffices), what remains after pinning
+        must be unique. For BOSZ products, the wavelength sidecar is
+        located across the database's products and pinned automatically.
 
-        ``selection`` passes read-side options through to the family
-        reader. For BOSZ mirror products, which interleave every
-        composition and vmicro variant of every node, this is where the
-        grid's composition is chosen: ``am`` and ``cm`` (defaults 0,
-        solar-scaled) and ``vmicro`` (default the family policy: mp 1,
-        ms/ap 2 km/s) — a query over the mirror, never a fetch-side
-        subset. The wavelength sidecar is located across the database's
-        products and pinned automatically.
+        Parameters
+        ----------
+        model : str
+            Version-qualified model identifier (e.g. ``"bosz/2024"``,
+            ``"tlusty/OSTAR2002"``).
+        label : str or None, optional
+            Product label within the release.
+        collection : str or None, optional
+            Collection directory name (e.g. ``"r500"`` for BOSZ) when
+            needed to disambiguate products sharing a label.
+        **selection
+            Read-side options passed through to the family reader. For
+            BOSZ mirror products, which interleave every composition and
+            vmicro variant of every node, this selects the grid's
+            composition: ``am`` and ``cm`` (defaults 0, solar-scaled)
+            and ``vmicro`` (default the family policy: mp 1, ms/ap
+            2 km/s) — a query over the mirror, never a fetch-side subset.
         """
         family, release = parse_model_spec(model)
         if release is None:
@@ -200,5 +223,11 @@ class Database:
 
 
 def open_database(database: str | Path) -> Database:
-    """Open a local database built by ``build_database`` (or a partial copy)."""
+    """Open a local database built by ``build_database`` (or a partial copy).
+
+    Parameters
+    ----------
+    database : str or pathlib.Path
+        Path to the local database root directory.
+    """
     return Database(Path(database))

@@ -259,9 +259,14 @@ class SpectrumGrid:
     def get_spectrum(self, method: str = "exact", **coordinates) -> Spectrum:
         """Select one node's spectrum by grid coordinates.
 
+        The answer is the published node's data — a
+        :class:`~stellarlib.spectra.spectrum.NodeSpectrum` when the loader builds
+        one — annotated with ``selection_info``; unlike ``spectrum()`` this
+        never interpolates and leaves ``last_record`` untouched.
+
         Parameters
         ----------
-        method
+        method : str, optional
             ``"exact"``: every requested coordinate must match an available
             grid point (``GridPointNotFoundError`` otherwise). ``"nearest"``:
             each coordinate snaps to the nearest available value
@@ -270,11 +275,6 @@ class SpectrumGrid:
             Any of the selectable coordinates; unspecified coordinates are
             unconstrained only when exactly one node remains — otherwise
             the missing axes must be pinned.
-
-        The answer is the published node's data — a
-        :class:`~stellarlib.spectra.spectrum.NodeSpectrum` when the loader builds
-        one — annotated with ``selection_info``; unlike ``spectrum()`` this
-        never interpolates and leaves ``last_record`` untouched.
         """
         if method not in ("exact", "nearest"):
             raise ValueError(f"method must be 'exact' or 'nearest', got {method!r}")
@@ -405,6 +405,12 @@ class SpectrumGrid:
         interpolation, no record, and no warning; it is the strict
         counterpart of :meth:`spectrum`, which interpolates and always
         answers an :class:`~stellarlib.spectra.spectrum.InterpSpectrum`.
+
+        Parameters
+        ----------
+        **coordinates
+            One scalar per selectable axis (single-valued axes may be
+            omitted).
         """
         requested = self._validated_coordinates(coordinates)
         for name in self._selectable:
@@ -439,26 +445,6 @@ class SpectrumGrid:
     ) -> InterpSpectrum:
         """One spectrum at the given grid coordinates (interpolating).
 
-        Parameters
-        ----------
-        interp
-            ``"multilinear"`` (the default for model grids): rectangular
-            corner interpolation of the bracket cell (linear in every
-            axis, matching the libraries' own axis labeling).
-            ``"voronoi"`` (the default for empirical libraries): the
-            nearest published node (step-normalized distance) — the
-            hole-tolerant path; the result is one node's data, flagged by
-            ``VoronoiInterpolationWarning`` and in the record. Empirical
-            libraries refuse ``"multilinear"`` outright.
-        range_policy
-            ``"strict"``: coordinates outside an axis range raise
-            ``UnsafeInterpolationError`` (no extrapolation).
-            ``"clamp"``: they clamp to the edge cell with
-            ``ClampedInterpolationWarning`` and a record entry.
-        **coordinates
-            One scalar per selectable axis (single-valued axes may be
-            omitted).
-
         The answer is always an
         :class:`~stellarlib.spectra.spectrum.InterpSpectrum` — including the
         degenerate cases. An exact node hit returns that node's spectrum
@@ -469,6 +455,26 @@ class SpectrumGrid:
         clamp state — rides on the returned object (``spec.record``,
         ``spec.corner_nodes``, ``spec.corner_weights``) and on
         ``self.last_record``.
+
+        Parameters
+        ----------
+        interp : str or None, optional
+            ``"multilinear"`` (the default for model grids): rectangular
+            corner interpolation of the bracket cell (linear in every
+            axis, matching the libraries' own axis labeling).
+            ``"voronoi"`` (the default for empirical libraries): the
+            nearest published node (step-normalized distance) — the
+            hole-tolerant path; the result is one node's data, flagged by
+            ``VoronoiInterpolationWarning`` and in the record. Empirical
+            libraries refuse ``"multilinear"`` outright.
+        range_policy : str, optional
+            ``"strict"``: coordinates outside an axis range raise
+            ``UnsafeInterpolationError`` (no extrapolation).
+            ``"clamp"``: they clamp to the edge cell with
+            ``ClampedInterpolationWarning`` and a record entry.
+        **coordinates
+            One scalar per selectable axis (single-valued axes may be
+            omitted).
         """
         if interp is None:
             interp = "voronoi" if self._empirical else "multilinear"
@@ -539,6 +545,12 @@ class SpectrumGrid:
         clamp mask per axis. Queries whose bracket cell contains a hole
         raise :class:`GridHoleError` (use ``interp="voronoi"`` there). The
         indices pair with :meth:`corner_spectrum`.
+
+        Parameters
+        ----------
+        **queries
+            Query values per selectable axis (scalar or 1-D array; all
+            broadcast to one length).
         """
         self._validated_coordinates(
             dict.fromkeys(queries, 0.0), require_all=False
@@ -564,7 +576,14 @@ class SpectrumGrid:
         return idx, w, clamped
 
     def corner_spectrum(self, flat_indices: Iterable[int]) -> np.ndarray:
-        """Flux rows of nodes by flat index into the axis product."""
+        """Flux rows of nodes by flat index into the axis product.
+
+        Parameters
+        ----------
+        flat_indices : iterable of int
+            Flat indices into the C-order ravel of the axis product, as
+            returned by :meth:`corner_weights`.
+        """
         rows = []
         for flat in flat_indices:
             key = self._coordinates_of_flat(int(flat))
@@ -804,6 +823,19 @@ def open_grid(
     The returned grid carries the full query interface — ``node()`` for
     strict published-node access, ``spectrum()`` for interpolating
     queries — not just the node index.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        Path to a single spectrum file or a directory of files.
+    model : str or None, optional
+        Model specifier (family only, e.g. ``"bosz"``, or version-qualified,
+        e.g. ``"bosz/2024"``, ``"tlusty/OSTAR2002"``). When ``None``, every
+        registered backend sniffs the sources and exactly one must claim
+        them.
+    **reader_options
+        Keyword arguments forwarded to the backend reader (for example
+        ``wave_path`` for BOSZ wavelength sidecars).
     """
 
     p = Path(path)
